@@ -254,6 +254,11 @@ button:hover {
     padding: 0;
 }
 
+[role="button"]:focus,
+[role="button"]:focus-visible {
+    outline: none;
+}
+
 
 /* УТИЛИТЫ (UTILITY) */
 .u-hidden {
@@ -910,6 +915,68 @@ button:hover {
     color: var(--accent-light);
 }
 
+.queue__row {
+    display: flex;
+    align-items: center;
+    margin-left: 6px;
+    min-height: 52.5px;
+    min-width: 90px;
+    width: 95%;
+    height: 52.5px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.1s;
+}
+
+.queue__row:hover {
+    background-color: var(--bg-row-hover);
+}
+
+.queue__cover {
+    position: relative;
+    overflow: hidden;
+    margin-left: 6px;
+    border-radius: 4px;
+}
+
+.queue__cover-img {
+    width: 40px;
+    height: 40px;
+    margin-right: 10px;
+    object-fit: cover;
+    vertical-align: middle;
+    border-radius: 4px;
+    box-shadow: 0 4px 6px -1px var(--shadow-light), 0 2px 4px -2px var(--shadow-light);
+}
+
+.queue__info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-family: 'Hanken Grotesk', sans-serif;
+    font-weight: 400;
+}
+
+.queue__title {
+    white-space: nowrap;
+    overflow: hidden;    
+    font-size: 16px;
+    line-height: 24px;
+    color: var(--text-primary);
+}
+
+.queue__col--artist {
+    white-space: nowrap;
+    overflow: hidden;
+    font-size: 16px;
+    line-height: 20px;
+    color: var(--text-secondary);
+}
+
 
 /* СТРОКИ ТРЕКОВ В ПЛЕЙЛИСТЕ (LIST TRACKS IN PLAYLIST) */
 #playlist__tracks-body {
@@ -1513,7 +1580,6 @@ button:hover {
     position: relative;
     overflow: hidden;
     border-radius: 4px;
-    flex-shrink: 0;
 }
 
 #player__cover-img {
@@ -1954,6 +2020,112 @@ button:hover {
 }
 
 
+/* ОКОШКО С ОЧЕРЕДЬЮ И ИСТОРИЕЙ (ADD WITH TURN AND HISTORY) */
+#player__history-popup {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    overflow: hidden;
+    bottom: 100%;
+    right: -820px;
+    width: 290px;
+    height: 500px;
+    max-height: 500px;
+    background-color: var(--bg-window);
+    border-radius: 12px;
+    border: 1px solid var(--border-window);
+    backdrop-filter: blur(24px);
+    box-shadow: 0 25px 50px -12px var(--shadow-medium);
+}
+
+#player__history-popup--title {
+    display: flex;
+    margin-bottom: 24px;
+}
+
+#history-popup__exit {
+    display: flex;
+    margin: 8px 12px 4px auto;
+    opacity: 80%;
+    scale: 0.95;
+}
+
+#history-popup__exit:hover {
+    scale: 1.05;
+    opacity: 100%;
+}
+
+#history-popup__exit img {
+    transform: rotate(45deg);
+    width: 22px;
+    -webkit-mask: url('Image/plus.svg') no-repeat center;
+    background-color: var(--text-primary);
+}
+
+#player__history-popup--content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+#history-popup__turn-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+#history-popup__history-content {
+    flex: 1 1 auto;
+    margin-right: 3px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 6px 12px;
+    mask-image: linear-gradient(to bottom, var(--black) calc(100% - 16px), transparent);
+}
+
+.queue-text {
+    position: relative;
+    padding: 12px 12px 4px 12px;
+    font-family: 'Hanken Grotesk';
+    font-weight: 800;
+    font-size: 16px;
+    line-height: 24px;
+    letter-spacing: 1.2px;
+    color: var(--text-primary);
+    scale: 0.95;
+    opacity: 80%;
+    transform-origin: center;
+    transition: scale 0.06s, opacity 0.08s;
+}
+
+.queue-text:hover {
+    scale: 1;
+    opacity: 100%;
+}
+
+.queue-text::after {
+  content: "";
+  display: block;
+  width: 95%;
+  height: 2px;
+  background: var(--accent);
+  margin: 0 auto 0;
+  opacity: 0;
+  transform-origin: center;
+  transition: opacity 0.08s;
+}
+
+.queue-text.active {
+  scale: 1;
+  opacity: 1;
+}
+
+.queue-text.active::after {
+  opacity: 1;
+}
+
+
 /* КНОПКИ ПЛЕЕРА (CONTROLS) */
 #player__controls {
     display: flex;
@@ -2028,6 +2200,7 @@ button:hover {
     height: 16px;
     gap: 12px;
     padding: 5px 0;
+    transition: opacity 0.15s;
 }
 
 #player__progress-bar {
@@ -2234,7 +2407,6 @@ button:hover {
     transition: gap 0.15s;
 }
 
-#player__progress,
 #sidebar .nav-title,
 #player__info,
 .library__col--album {

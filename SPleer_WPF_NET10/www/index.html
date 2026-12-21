@@ -138,6 +138,25 @@
                     <div class='cursor-pointer' id='player__add-popup-footer-btn'  role="button" tabindex="0" onclick="closePlaylistsList()" data-i18n="addPlaylist.cancel">Cancel</div>
                 </div>
             </div>
+
+            <div class='u-hidden' id='player__history-popup'>
+                <div id='player__history-popup--title'>
+                    <div class='cursor-pointer queue-text' id='history-popup__turn-title' data-i18n="historyPopup.turn.title" role="button" tabindex="0" onclick="toggleQueue(0)">QUEUE</div>
+                    <div class='cursor-pointer queue-text' id='history-popup__history-title' data-i18n="historyPopup.history.title" role="button" tabindex="0" onclick="toggleQueue(1)">HISTORY</div>
+                    <div class='cursor-pointer' id='history-popup__exit' data-i18n-tooltip="settings.close" role="button" tabindex="0" onclick="closePopupQueue()"><img></div>
+                </div>
+                
+                <div id='player__history-popup--content'>
+                    <div id='history-popup__turn-content'>
+                        <div id='turn-content__now--title' data-i18n="historyPopup.turn.now"></div>
+                        <div id='turn-content__now--content'></div>
+                        <div id='turn-content__next--title' data-i18n="historyPopup.turn.next"></div>
+                        <div id='turn-content__next--content'></div>
+                    </div>
+
+                    <div class='scrollbar-thin' id='history-popup__history-content'></div>
+                </div>
+            </div>
         </div>
 
         <div id='player__controls'>
@@ -158,7 +177,7 @@
         </div>
 
         <div id='player__volume'>
-            <div class='volume-icon icon-btn cursor-pointer' id='player__history-icon' data-i18n-tooltip="tooltip.history" role="button" tabindex="0" onclick="toggleHistory()"><img src="Image/history.svg"/></div>
+            <div class='volume-icon icon-btn cursor-pointer' id='player__history-icon' data-i18n-tooltip="tooltip.history" role="button" tabindex="0" onclick="toggleQueuePopup()"><img src="Image/history.svg"/></div>
             <div class='volume-icon icon-btn cursor-pointer' id='player__volume-icon' data-i18n-tooltip="tooltip.mute" role="button" tabindex="0" onclick="toggleVolume()"><img src="Image/volume.svg"/></div>
             <div class='volume-icon icon-btn cursor-pointer u-hidden' id='player__volumeNot-icon' data-i18n-tooltip="tooltip.unmute" role="button" tabindex="0" onclick="toggleVolume()"><img src="Image/volumeNot.svg"/></div>
             <div id='player__volume-wrapper'><input id='player__volume-slider' type="range" min="0" max="100" value="40" oninput="changeVolume(this.value)"></div>
@@ -182,6 +201,7 @@
     <script src="library.js"></script>
     <script src="playlists.js"></script>
     <script src="settings.js"></script>
+    <script src="queue.js"></script>
     <script src="window-ui.js"></script>
 </body>
 

@@ -345,11 +345,6 @@ namespace SPleer
                 return;
             }
 
-            if (_currentTrackIndex >= 0)
-            {
-                _history.Push(_currentTrackIndex);
-            }
-
             string nextPath;
             if (_currentMode == PlaybackMode.Shuffle)
             {
@@ -411,6 +406,12 @@ namespace SPleer
             _currentTrackIndex = prevLibraryIndex;
             PlayWithNormalization(allTracks[prevLibraryIndex].FilePath);
         }
+
+        /// <summary>
+        /// Возвращает историю треков.
+        /// </summary>
+        /// <returns>Массив с номерами треков.</returns>
+        public int[] GetHistoryIndices() => _history.ToArray();
 
         /// <summary>
         /// Запуск первого трека, если ничего не выбрано.

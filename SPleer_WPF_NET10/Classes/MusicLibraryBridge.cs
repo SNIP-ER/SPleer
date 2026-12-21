@@ -142,7 +142,7 @@ namespace SPleer
         }
 
 
-        // --- БИБЛИОТЕКА ---
+        // --- СПИСКИ ТРЕКОВ ---
 
         /// <summary>
         /// Составление списка треков.
@@ -158,6 +158,31 @@ namespace SPleer
             catch (Exception ex)
             {
                 Debug.WriteLine($"Ошибка GetTracksJson: {ex.Message}");
+                return "[]";
+            }
+        }
+
+        /// <summary>
+        /// Возвращает историю прослушивания (от последнего к первому) в виде JSON-строки.
+        /// </summary>
+        /// <param name="limit">Сколько треков вернуть максимум.</param>
+        public string GetHistoryJson(int limit)
+        {
+            try
+            {
+                var all = _library.GetAllTracks();
+
+                var history = _audioPlayer.GetHistoryIndices()
+                    .Where(i => i >= 0 && i < all.Count)   // защита от устаревших индексов
+                    .Take(limit)
+                    .Select(i => all[i])
+                    .ToList();
+
+                return JsonSerializer.Serialize(history);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Ошибка GetHistoryJson: {ex.Message}");
                 return "[]";
             }
         }

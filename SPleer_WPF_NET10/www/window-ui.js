@@ -139,7 +139,7 @@ function startResize(direction) {
 }
 
 /**
- * Закрывает всплывающие панели (попап плейлистов, панель настроек) при клике вне их области.
+ * Закрывает всплывающие панели при клике вне их области.
  */
 function initOutsideClickHandlers() {
     document.addEventListener('click', (e) => {
@@ -147,12 +147,21 @@ function initOutsideClickHandlers() {
         const playlistBtn = document.getElementById('player__playlist');
         const settingsPanel = document.getElementById('player__settings');
         const settingsBtn = document.getElementById('top-bar__settings');
+        const queue = document.getElementById('player__history-popup');
+        const queueBtn = document.getElementById('player__history-icon');
 
         if (!popup.classList.contains('u-hidden') &&
             !popup.contains(e.target) &&
             e.target !== playlistBtn &&
             !playlistBtn.contains(e.target)) {
             popup.classList.add('u-hidden');
+        }
+
+        if (!queue.classList.contains('u-hidden') &&
+            !queue.contains(e.target) &&
+            e.target !== queueBtn &&
+            !queueBtn.contains(e.target)) {
+            queue.classList.add('u-hidden');
         }
 
         if (!settingsPanel.classList.contains('u-hidden') &&

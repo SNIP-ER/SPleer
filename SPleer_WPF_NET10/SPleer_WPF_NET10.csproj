@@ -302,6 +302,9 @@
     <None Update="www\playlists.js">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="www\queue.js">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Update="www\settings.js">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

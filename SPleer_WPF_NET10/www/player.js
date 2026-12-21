@@ -187,6 +187,7 @@ async function updateUIByIndex(index) {
     fullCoverImg.src = src;
 
     lastTrackIndex = index;
+    refreshQueuePopupIfOpen();
 }
 
 /**
