@@ -8,6 +8,9 @@ namespace SPleer
 {
     public class AudioPlayer
     {
+        // Максимальное колчиество треков в истории
+        private const int HistoryLimit = 200;
+
         // Устройство вывода
         private IWavePlayer? outputDevice;
         // Читатель аудиофайла
@@ -22,7 +25,7 @@ namespace SPleer
         // Ссылка на библиотеку треков
         private MusicLibrary? _musicLibrary;
         // История треков
-        private Stack<int> _history = new Stack<int>();
+        private List<int> _history = new();
         // Явный порядок путей
         private List<string>? _activeOrder = null;
         // Текущий режим воспроизведения
@@ -314,7 +317,7 @@ namespace SPleer
 
             if (_currentTrackIndex >= 0 && _currentTrackIndex != index)
             {
-                _history.Push(_currentTrackIndex);
+                PushHistory(_currentTrackIndex);
             }
 
             _currentTrackIndex = index;
@@ -384,12 +387,16 @@ namespace SPleer
             var allTracks = _musicLibrary.GetAllTracks();
             if (allTracks.Count == 0) return;
 
-            if (_history.Count > 0)
+            while (_history.Count > 0)
             {
-                int prevIndex = _history.Pop();
-                // Текущий не сохраняется в истории при возврате
+                int prevIndex = _history[^1];
+                _history.RemoveAt(_history.Count - 1);
+
+                if (prevIndex < 0 || prevIndex >= allTracks.Count) continue;   // индекс устарел
+
                 _currentTrackIndex = prevIndex;
-                PlayWithNormalization(allTracks[prevIndex].FilePath);
+                _currentTrackPath = allTracks[prevIndex].FilePath;
+                PlayWithNormalization(_currentTrackPath);
                 return;
             }
 
@@ -404,14 +411,43 @@ namespace SPleer
             if (prevLibraryIndex == -1) return;
 
             _currentTrackIndex = prevLibraryIndex;
-            PlayWithNormalization(allTracks[prevLibraryIndex].FilePath);
+            _currentTrackPath = allTracks[prevLibraryIndex].FilePath;
+            PlayWithNormalization(_currentTrackPath);
         }
 
         /// <summary>
-        /// Возвращает историю треков.
+        /// Добавляет трек в историю, ограничивая её размер.
         /// </summary>
-        /// <returns>Массив с номерами треков.</returns>
-        public int[] GetHistoryIndices() => _history.ToArray();
+        private void PushHistory(int index)
+        {
+            _history.Add(index);
+            if (_history.Count > HistoryLimit)
+            {
+                _history.RemoveAt(0);
+            }
+        }
+
+        /// <summary>
+        /// Индексы треков из истории. Первый элемент = самый недавний.
+        /// </summary>
+        public int[] GetHistoryIndices() => _history.AsEnumerable().Reverse().ToArray();
+
+        /// <summary>
+        /// Запускает трек из истории и убирает эту запись из истории.
+        /// </summary>
+        /// <param name="position">Позиция в истории (0 = самый недавний).</param>
+        public void PlayFromHistory(int position)
+        {
+            if (_musicLibrary == null) return;
+
+            int i = _history.Count - 1 - position;
+            if (i < 0 || i >= _history.Count) return;
+
+            int index = _history[i];
+            _history.RemoveAt(i);
+
+            PlayByIndex(index);
+        }
 
         /// <summary>
         /// Запуск первого трека, если ничего не выбрано.

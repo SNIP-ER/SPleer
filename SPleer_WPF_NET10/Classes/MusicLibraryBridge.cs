@@ -173,7 +173,7 @@ namespace SPleer
                 var all = _library.GetAllTracks();
 
                 var history = _audioPlayer.GetHistoryIndices()
-                    .Where(i => i >= 0 && i < all.Count)   // защита от устаревших индексов
+                    .Where(i => i >= 0 && i < all.Count)
                     .Take(limit)
                     .Select(i => all[i])
                     .ToList();
@@ -185,6 +185,16 @@ namespace SPleer
                 Debug.WriteLine($"Ошибка GetHistoryJson: {ex.Message}");
                 return "[]";
             }
+        }
+
+        /// <summary>
+        /// Запустить трек из истории (запись из истории удаляется).
+        /// </summary>
+        /// <param name="position">Позиция в истории (0 = самый недавний).</param>
+        public void PlayFromHistory(int position)
+        {
+            try { _audioPlayer.PlayFromHistory(position); }
+            catch (Exception ex) { Debug.WriteLine($"Ошибка PlayFromHistory: {ex.Message}"); }
         }
 
 

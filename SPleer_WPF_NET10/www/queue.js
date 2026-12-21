@@ -50,10 +50,11 @@ async function toggleQueue(value) {
  */
 async function renderHistory() {
     const listContainer = document.getElementById('history-popup__history-content');
-    listContainer.innerHTML = '';
 
     const json = await window.chrome.webview.hostObjects.musicLibrary.GetHistoryJson(50);
     const history = JSON.parse(json);
+
+    const fragment = document.createDocumentFragment();
 
     history.forEach((track, index) => {
         const row = document.createElement('div');
@@ -70,15 +71,36 @@ async function renderHistory() {
                 <div class='marquee queue__col--artist'>${escapeHtml(track.Artist)}</div>
             </div>
         `;
-        row.addEventListener('click', () => playByPath(track.FilePath));
-        listContainer.appendChild(row);
+        row.addEventListener('click', () => playFromHistory(index));
+        fragment.appendChild(row);
     });
 
+    listContainer.replaceChildren(fragment);
     activateMarquees(listContainer);
 }
 
 /**
- * Перерисовывает историю, если окно очереди/истории сейчас открыто на вкладке истории.
+ * Запускает трек из истории по его позиции в списке истории.
+ * @param {number} position - Позиция в истории (0 = самый недавний).
+ * @async
+ */
+async function playFromHistory(position) {
+    const lib = window.chrome.webview.hostObjects.musicLibrary;
+
+    removeTrackHighlight(lastTrackIndex);
+    await lib.PlayFromHistory(position);
+
+    lastTrackIndex = await lib.GetCurrentTrackIndex();
+    currentPlayingPath = await lib.GetCurrentTrackPath();
+
+    addTrackHighlight(lastTrackIndex);
+    showPauseButton();
+    startProgressUpdate();
+    await updateUIByIndex(lastTrackIndex);
+}
+
+/**
+ * Перерисовывает историю, если окно очереди/истории открыто на вкладке истории.
  */
 function refreshQueuePopupIfOpen() {
     const popup = document.getElementById('player__history-popup');

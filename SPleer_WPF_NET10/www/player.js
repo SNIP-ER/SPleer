@@ -134,6 +134,7 @@ async function flipTrack(param) {
     }
 
     lastTrackIndex = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackIndex();
+    currentPlayingPath = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackPath();
     addTrackHighlight(lastTrackIndex);
     showPauseButton();
     startProgressUpdate();
