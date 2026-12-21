@@ -54,6 +54,11 @@ namespace SPleer
         public double TotalDuration => audioFile?.TotalTime.TotalSeconds ?? 0;
         public WaveStream? AudioFile => audioFile;
 
+        /// <summary>Трек доиграл до конца сам (не остановлен вручную).</summary>
+        public event Action? TrackEnded;
+        /// <summary>Начал играть другой трек. Параметр: индекс в библиотеке.</summary>
+        public event Action<int>? TrackChanged;
+
         private static readonly string[] SoundFileExtensions = { ".ogg", ".flac", ".aiff", ".aif", ".opus" };
 
 
@@ -82,6 +87,7 @@ namespace SPleer
             // Освобождение текущих ресурсов
             if (outputDevice != null)
             {
+                outputDevice.PlaybackStopped -= OnPlaybackStopped;
                 outputDevice.Stop();
                 outputDevice.Dispose();
                 outputDevice = null;
@@ -114,6 +120,7 @@ namespace SPleer
                 volumeProvider = new VolumeSampleProvider(limiter) { Volume = _userVolume };
 
                 outputDevice = CreateOutputDevice(volumeProvider);
+                outputDevice.PlaybackStopped += OnPlaybackStopped;
                 outputDevice.Play();
                 currentFilePath = filePath;
             }
@@ -170,6 +177,7 @@ namespace SPleer
         {
             if (outputDevice != null)
             {
+                outputDevice.PlaybackStopped -= OnPlaybackStopped;
                 outputDevice.Stop();
                 outputDevice.Dispose();
                 outputDevice = null;
@@ -182,6 +190,19 @@ namespace SPleer
             }
 
             currentFilePath = null;
+        }
+
+        /// <summary>
+        /// Обработчик остановки трека.
+        /// </summary>
+        private void OnPlaybackStopped(object? sender, StoppedEventArgs e)
+        {
+            if (e.Exception != null)
+            {
+                Debug.WriteLine($"Ошибка воспроизведения: {e.Exception.Message}");
+                return;
+            }
+            TrackEnded?.Invoke();
         }
 
 
@@ -415,6 +436,7 @@ namespace SPleer
             _currentTrackPath = tracks[index].FilePath;
             _played.Add(_currentTrackPath);
             PlayWithNormalization(tracks[index].FilePath);
+            TrackChanged?.Invoke(index);
         }
 
         /// <summary>
@@ -452,7 +474,7 @@ namespace SPleer
                 nextPath = orderPaths[nextOrderIndex];
             }
 
-            int nextLibraryIndex = allTracks.ToList().FindIndex(t => t.FilePath == nextPath);
+            int nextLibraryIndex = _musicLibrary.IndexOfPath(nextPath);
             if (nextLibraryIndex == -1) return;
 
             PlayByIndex(nextLibraryIndex);
@@ -495,7 +517,7 @@ namespace SPleer
             int currentOrderIndex = currentPath != null ? orderPaths.IndexOf(currentPath) : 0;
             int prevOrderIndex = currentOrderIndex <= 0 ? orderPaths.Count - 1 : currentOrderIndex - 1;
 
-            int prevLibraryIndex = allTracks.ToList().FindIndex(t => t.FilePath == orderPaths[prevOrderIndex]);
+            int prevLibraryIndex = _musicLibrary.IndexOfPath(orderPaths[prevOrderIndex]);
             if (prevLibraryIndex == -1) return;
 
             PutBackToBag(leavingPath);
@@ -635,11 +657,7 @@ namespace SPleer
         public void SyncCurrentTrackIndex()
         {
             if (_currentTrackPath == null || _musicLibrary == null) return;
-
-            var tracks = _musicLibrary.GetAllTracks().ToList();
-            var newIndex = tracks.FindIndex(t => t.FilePath == _currentTrackPath);
-            // будет -1, если трек реально удалён
-            _currentTrackIndex = newIndex;
+            _currentTrackIndex = _musicLibrary.IndexOfPath(_currentTrackPath);
         }
 
         /// <summary>

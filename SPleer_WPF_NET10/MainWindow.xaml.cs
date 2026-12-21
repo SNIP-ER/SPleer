@@ -74,12 +74,11 @@ namespace SPleer
 #endif
 
                 string wwwRootFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "www");
-                string appRootFolder = AppDomain.CurrentDomain.BaseDirectory;
 
                 webView21.CoreWebView2.SetVirtualHostNameToFolderMapping(
                     "splayer.web", wwwRootFolder, CoreWebView2HostResourceAccessKind.Allow);
                 webView21.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                    "appfiles.local", appRootFolder, CoreWebView2HostResourceAccessKind.Allow);
+                    "appfiles.local", AppPaths.CoversFolder, CoreWebView2HostResourceAccessKind.Allow);
 
                 var startupSettings = new SettingsManager();
 
@@ -92,12 +91,19 @@ namespace SPleer
                 }
                 string? savedMusicFolder = startupSettings.Get("musicFolder");
 
-                var musicLibrary = new MusicLibrary(savedMusicFolder);
-                _bridge = new MusicLibraryBridge(musicLibrary, this);
+                var settings = new SettingsManager();
+                var library = new MusicLibrary(settings.Get("musicFolder"));
+                var loudness = new LoudnessCache();
+                var player = new AudioPlayer();
+                player.SetMusicLibrary(library);
+                player.SetLoudnessCache(loudness);
+                var playlists = new PlaylistManager(library);
+
+                _bridge = new MusicLibraryBridge(library, playlists, player, loudness, settings, this);
                 webView21.CoreWebView2.AddHostObjectToScript("musicLibrary", _bridge);
 
                 webView21.CoreWebView2.Navigate("https://splayer.web/index.html");
-                _ = musicLibrary.StartScanAsync();
+                _ = library.StartScanAsync();
             }
             catch (Exception ex)
             {

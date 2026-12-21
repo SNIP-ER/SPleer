@@ -35,8 +35,7 @@ public class MusicLibrary
     /// или null для пути по умолчанию.</param>
     public MusicLibrary(string? customFolderPath = null)
     {
-        _musicFolderPath = Path.GetFullPath(customFolderPath
-            ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Music"));
+        _musicFolderPath = Path.GetFullPath(customFolderPath ?? AppPaths.DefaultMusicFolder);
     }
 
     /// <summary>
@@ -222,7 +221,7 @@ public class MusicLibrary
                     var picture = tagFile.Tag.Pictures[0];
 
                     // Создаybt папки Covers, если её нет
-                    string coversFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Covers");
+                    string coversFolder = AppPaths.CoversFolder;
                     if (!Directory.Exists(coversFolder))
                         Directory.CreateDirectory(coversFolder);
 
@@ -264,5 +263,18 @@ public class MusicLibrary
     public IReadOnlyList<Track> GetAllTracks()
     {
         return _tracks;
+    }
+
+    /// <summary>
+    /// Поиск индекса без копирования.
+    /// </summary>
+    /// <param name="path">Путь.</param>
+    /// <returns>Индекс трека.</returns>
+    public int IndexOfPath(string path)
+    {
+        var tracks = _tracks;
+        for (int i = 0; i < tracks.Count; i++)
+            if (tracks[i].FilePath == path) return i;
+        return -1;
     }
 }

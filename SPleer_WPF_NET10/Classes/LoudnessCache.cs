@@ -15,7 +15,7 @@ namespace SPleer
     public class LoudnessCache
     {
         private readonly ConcurrentDictionary<string, LoudnessInfo> _items = new(StringComparer.OrdinalIgnoreCase);
-        private readonly string _filePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Loudness.json");
+        private readonly string _filePath = AppPaths.LoudnessFile;
         private readonly object _saveLock = new();
         private int _analysisVersion;
 

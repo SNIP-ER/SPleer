@@ -7,7 +7,7 @@ public class SettingsManager
 
     public SettingsManager()
     {
-        _filePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Settings.json");
+        _filePath = AppPaths.SettingsFile;
         Load();
     }
 

@@ -147,9 +147,17 @@ async function getCachedTracks() {
  * @returns {string} Безопасная для вставки в innerHTML строка.
  */
 function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str ?? '';
-    return div.innerHTML;
+    return String(str ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
+/** 
+ * Адрес обложки по относительному пути вида "Covers/name.jpg". 
+ */
+function coverUrl(path, version) {
+    const file = path.replace(/^Covers[\\/]/, '');
+    return `https://appfiles.local/${encodeURIComponent(file)}${version ? `?v=${version}` : ''}`;
 }
 
 /**
@@ -158,7 +166,7 @@ function escapeHtml(str) {
  * @returns {string} URL изображения.
  */
 function getTrackCoverSrc(track) {
-    return track.CoverPath ? `https://appfiles.local/${track.CoverPath}` : 'https://splayer.web/Image/no-cover.svg';
+    return track.CoverPath ? coverUrl(track.CoverPath) : 'https://splayer.web/Image/no-cover.svg';
 }
 
 /**

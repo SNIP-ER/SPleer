@@ -1,5 +1,4 @@
-﻿using System.Configuration;
-using System.Data;
+﻿using SPleer;
 using System.Windows;
 
 namespace SPleer_WPF_NET10
@@ -9,6 +8,11 @@ namespace SPleer_WPF_NET10
     /// </summary>
     public partial class App : Application
     {
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            AppPaths.Init();
+        }
     }
 
 }

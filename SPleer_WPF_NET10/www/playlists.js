@@ -11,7 +11,7 @@ async function openPlaylist(id, name, count, coverPath, duration) {
 
     const totalDuration = formatTotalDuration(tracks);
     const coverSrc = coverPath && count > 0
-    ? `https://appfiles.local/${coverPath}`
+    ? coverUrl(coverPath)
     : (tracks.length > 0
         ? getTrackCoverSrc(tracks[0])
         : 'https://splayer.web/Image/no-cover.svg');
@@ -221,12 +221,12 @@ async function getPlaylistCoverSrc(playlist) {
         const exists = await window.chrome.webview.hostObjects.musicLibrary.FileExists(playlist.CoverPath);
         if (exists) {
             const lastModified = await window.chrome.webview.hostObjects.musicLibrary.GetFileLastModified(playlist.CoverPath);
-            return `https://appfiles.local/${playlist.CoverPath}?v=${lastModified}`;
+            return coverUrl(playlist.CoverPath, lastModified);
         }
     }
 
     const firstTrackCover = await window.chrome.webview.hostObjects.musicLibrary.GetFirstTrackCoverPath(playlist.Id);
-    if (firstTrackCover) return `https://appfiles.local/${firstTrackCover}`;
+    if (firstTrackCover) return coverUrl(firstTrackCover);
 
     return 'https://splayer.web/Image/no-cover.svg';
 }

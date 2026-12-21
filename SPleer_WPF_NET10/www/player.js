@@ -355,19 +355,20 @@ function startProgressUpdate() {
         slider.value = current;
         slider.style.setProperty('--volume', `${percent}%`);
         document.querySelector('#player__time--elapsed').textContent = formatTime(current);
-
-        if (total > 0 && current >= total - 0.5) {
-            stopProgressUpdate();
-            removeTrackHighlight(lastTrackIndex);
-            await window.chrome.webview.hostObjects.musicLibrary.PlayNext();
-
-            lastTrackIndex = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackIndex();
-            addTrackHighlight(lastTrackIndex);
-            await updateUIByIndex(lastTrackIndex);
-            showPauseButton();
-            startProgressUpdate();
-        }
     }, 500);
+}
+
+/**
+ * 
+ * @param {int} index - 
+ */
+async function onTrackAutoChanged(index) {
+    removeTrackHighlight(lastTrackIndex);
+    lastTrackIndex = index;
+    addTrackHighlight(index);
+    await updateUIByIndex(index);
+    showPauseButton();
+    startProgressUpdate();
 }
 
 /**

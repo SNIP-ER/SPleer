@@ -1,9 +1,11 @@
-﻿using System.IO;
+﻿using System.Diagnostics;
+using System.IO;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
-using System.Diagnostics;
-using System.Text.Json;
 
 namespace SPleer
 {
@@ -20,21 +22,31 @@ namespace SPleer
 
         public bool IsScanning() => _library.IsScanning;
 
+
+
         /// <summary>
         /// Создаёт экземпляр класса <see cref="MusicLibraryBridge"/>.
         /// </summary>
         /// <param name="library">Библиотека треков.</param>
+        /// <param name="playlists">Плейлисты.</param>
+        /// <param name="player">Плеер.</param>
+        /// <param name="loudness">Кэш.</param>
+        /// <param name="settings">Настройки.</param>
         /// <param name="window">Главное окно приложения (для управления окном из JS).</param>
-        public MusicLibraryBridge(MusicLibrary library, Window window)
+        public MusicLibraryBridge(
+            MusicLibrary library,
+            PlaylistManager playlists,
+            AudioPlayer player,
+            LoudnessCache loudness,
+            SettingsManager settings,
+            Window window)
         {
             _library = library;
+            _playlistManager = playlists;
+            _audioPlayer = player;
+            _loudness = loudness;
+            _settingsManager = settings;
             _window = window;
-            _playlistManager = new PlaylistManager(library);
-            _settingsManager = new SettingsManager();
-            _audioPlayer = new AudioPlayer();
-            _audioPlayer.SetMusicLibrary(_library);
-            _loudness = new LoudnessCache();
-            _audioPlayer.SetLoudnessCache(_loudness);
 
             var savedMode = _settingsManager.Get("playbackMode");
             if (savedMode != null) _audioPlayer.SetLoudnessMode(savedMode);
@@ -43,10 +55,7 @@ namespace SPleer
             {
                 _ = _loudness.AnalyzeLibraryAsync(_library.GetAllTracks().Select(t => t.FilePath).ToList());
 
-                _window.Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    MainWindow.WebView?.CoreWebView2?.ExecuteScriptAsync("onLibraryChanged()");
-                }));
+                CallJs("onLibraryChanged()");
             };
 
             _library.TrackRenamed += (oldPath, newPath) =>
@@ -54,6 +63,12 @@ namespace SPleer
                 _playlistManager.RenameTrackPath(oldPath, newPath);
                 _audioPlayer.RenameCurrentTrackPath(oldPath, newPath);
             };
+
+            _audioPlayer.TrackEnded += () => OnUi(() =>
+            {
+                _audioPlayer.PlayNext();
+                CallJs($"onTrackAutoChanged({_audioPlayer.GetCurrentTrackIndex()})");
+            });
         }
 
 
@@ -71,12 +86,10 @@ namespace SPleer
 
         public void StartDrag()
         {
-            _window.Dispatcher.BeginInvoke(new Action(() =>
-            {
-                var hwnd = new WindowInteropHelper(_window).Handle;
+            OnUi(() => {
                 ReleaseCapture();
-                SendMessage(hwnd, 0xA1, (IntPtr)0x2, IntPtr.Zero);
-            }));
+                SendMessage(new WindowInteropHelper(_window).Handle, 0xA1, (IntPtr)0x2, IntPtr.Zero); 
+            });
         }
 
         /// <summary>
@@ -101,12 +114,10 @@ namespace SPleer
             };
             if (hitTest == 0) return;
 
-            _window.Dispatcher.BeginInvoke(new Action(() =>
-            {
-                var hwnd = new WindowInteropHelper(_window).Handle;
+            OnUi(() => {
                 ReleaseCapture();
-                SendMessage(hwnd, 0x112, (IntPtr)(0xF000 + hitTest), IntPtr.Zero);
-            }));
+                SendMessage(new WindowInteropHelper(_window).Handle, 0x112, (IntPtr)(0xF000 + hitTest), IntPtr.Zero);
+            });
         }
 
         /// <summary>
@@ -148,19 +159,8 @@ namespace SPleer
         /// Составление списка треков.
         /// </summary>
         /// <returns>Возвращает список треков в виде JSON-строки.</returns>
-        public string GetTracksJson()
-        {
-            try
-            {
-                var tracks = _library.GetAllTracks();
-                return JsonSerializer.Serialize(tracks);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Ошибка GetTracksJson: {ex.Message}");
-                return "[]";
-            }
-        }
+        public string GetTracksJson() =>
+            Safe(() => JsonSerializer.Serialize(_library.GetAllTracks()), "[]");
 
         /// <summary>
         /// Возвращает историю прослушивания (от последнего к первому) в виде JSON-строки.
@@ -204,29 +204,17 @@ namespace SPleer
         /// Начать воспроизвдение трека.
         /// </summary>
         /// <param name="filePath">Путь к файлу.</param>
-        public void PlayTrack(string filePath)
-        {
-            try { _audioPlayer.PlayWithNormalization(filePath); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка PlayTrack: {ex.Message}"); }
-        }
+        public void PlayTrack(string filePath) => Safe(() => _audioPlayer.PlayWithNormalization(filePath));
 
         /// <summary>
         /// Останавить воспроизведение без сброса позиции.
         /// </summary>
-        public void PauseTrack()
-        {
-            try { _audioPlayer.Pause(); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка PauseTrack: {ex.Message}"); }
-        }
+        public void PauseTrack() => Safe(_audioPlayer.Pause);
 
         /// <summary>
         /// Продолжить воспроизведение с текущей позиции.
         /// </summary>
-        public void ResumeTrack()
-        {
-            try { _audioPlayer.Resume(); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка ResumeTrack: {ex.Message}"); }
-        }
+        public void ResumeTrack() => Safe(_audioPlayer.Resume);
 
         /// <summary>
         /// Определение текущего состояния плеера.
@@ -247,20 +235,12 @@ namespace SPleer
         /// <summary>
         /// Следующий трек.
         /// </summary>
-        public void PlayNext()
-        {
-            try { _audioPlayer.PlayNext(); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка PlayNext: {ex.Message}"); }
-        }
+        public void PlayNext() => Safe(_audioPlayer.PlayNext);
 
         /// <summary>
         /// Предыдущий трек.
         /// </summary>
-        public void PlayPrevious()
-        {
-            try { _audioPlayer.PlayPrevious(); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка PlayPrevious: {ex.Message}"); }
-        }
+        public void PlayPrevious() => Safe(_audioPlayer.PlayPrevious);
 
         /// <summary>
         /// Запуск первого, если ничего не выбрано.
@@ -519,7 +499,11 @@ namespace SPleer
         /// </summary>
         /// <param name="path">Путь к файлу.</param>
         /// <returns>true, если файл существует.</returns>
-        public bool FileExists(string path) => File.Exists(path);
+        public bool FileExists(string path)
+        {
+            var full = ResolveCover(path);
+            return full != null && File.Exists(full);
+        }
 
         /// <summary>
         /// Возвращает время последнего изменения файла в виде Unix-таймстампа (миллисекунды).
@@ -529,10 +513,10 @@ namespace SPleer
         /// <returns>Unix-таймстамп в миллисекундах или 0, если файл не найден.</returns>
         public long GetFileLastModified(string path)
         {
-            var fullPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, path);
-            if (!File.Exists(fullPath)) return 0;
+            var full = ResolveCover(path);
+            if (full == null || !File.Exists(full)) return 0;
 
-            return new DateTimeOffset(File.GetLastWriteTimeUtc(fullPath)).ToUnixTimeMilliseconds();
+            return new DateTimeOffset(File.GetLastWriteTimeUtc(full)).ToUnixTimeMilliseconds();
         }
 
 
@@ -561,11 +545,7 @@ namespace SPleer
         public void SetZoom(double factor)
         {
             factor = Math.Clamp(factor, 0.7, 1.3);
-
-            _window.Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (_window is MainWindow main) main.ApplyZoom(factor);
-            }));
+            OnUi(() => (_window as MainWindow)?.ApplyZoom(factor));
         }
 
         /// <summary>
@@ -628,21 +608,63 @@ namespace SPleer
         /// Устанавливает новую папку с музыкой: сохраняет в настройках и применяет к библиотеке.
         /// </summary>
         /// <param name="path">Путь к папке.</param>
-        public bool SetMusicFolderPath(string path)
+        public bool SetMusicFolderPath(string path) => Safe(() =>
         {
-            try
-            {
-                _settingsManager.Set("musicFolder", path);
-                // возвращается сразу
-                _library.SetMusicFolder(path);
+            _settingsManager.Set("musicFolder", path);
+            _library.SetMusicFolder(path);
+            return true;
+        }, false);
 
-                return true;
-            }
+
+        // --- Утилиты ---
+        /// <summary>
+        /// Превращает "Covers/x.jpg" в полный путь, только если он лежит внутри папки обложек.
+        /// </summary>
+        /// <param name="path">Текущий путь для превращения.</param>
+        /// <returns>Полученный полный путь.</returns>
+        private static string? ResolveCover(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return null;
+
+            string full = Path.GetFullPath(Path.Combine(AppPaths.DataFolder, path));
+            string covers = Path.GetFullPath(AppPaths.CoversFolder)
+                                .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
+            return full.StartsWith(covers, StringComparison.OrdinalIgnoreCase) ? full : null;
+        }
+
+        /// <summary>
+        /// Выполняет действие, ошибку пишет в Debug вместе с именем вызвавшего метода.
+        /// </summary>
+        private static void Safe(Action action, [CallerMemberName] string name = "")
+        {
+            try { action(); }
+            catch (Exception ex) { Debug.WriteLine($"Ошибка {name}: {ex.Message}"); }
+        }
+
+        /// <summary>
+        /// Выполняет действие, ошибку пишет в Debug вместе с именем вызвавшего метода.
+        /// При ошибке возвращает запасное значение.
+        /// </summary>
+        private static T Safe<T>(Func<T> func, T fallback, [CallerMemberName] string name = "")
+        {
+            try { return func(); }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Ошибка SetMusicFolderPath: {ex.Message}");
-                return false;
+                Debug.WriteLine($"Ошибка {name}: {ex.Message}");
+                return fallback;
             }
         }
+
+        /// <summary>
+        /// Выполняет действие в потоке интерфейса, не дожидаясь окончания.
+        /// </summary>
+        private void OnUi(Action action) => _window.Dispatcher.BeginInvoke(action);
+
+        /// <summary>
+        /// Вызывает JS-код на странице.
+        /// </summary>
+        private void CallJs(string script) =>
+            OnUi(() => MainWindow.WebView?.CoreWebView2?.ExecuteScriptAsync(script));
     }
 }

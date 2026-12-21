@@ -17,7 +17,7 @@ public class PlaylistManager
     public PlaylistManager(MusicLibrary musicLibrary)
     {
         _musicLibrary = musicLibrary;
-        _filePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Playlists.json");
+        _filePath = AppPaths.PlaylistsFile;
         _playlists = new List<Playlist>();
 
         Load();
@@ -212,7 +212,7 @@ public class PlaylistManager
     /// <param name="id">ID плейлиста.</param>
     private void DeleteCoverFiles(int id)
     {
-        string coversFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Covers");
+        string coversFolder = AppPaths.CoversFolder;
         if (!Directory.Exists(coversFolder)) return;
 
         foreach (var file in Directory.GetFiles(coversFolder, $"playlist_{id}.*"))
@@ -234,7 +234,7 @@ public class PlaylistManager
 
         try
         {
-            string coversFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Covers");
+            string coversFolder = AppPaths.CoversFolder;
             if (!Directory.Exists(coversFolder))
                 Directory.CreateDirectory(coversFolder);
 
@@ -293,7 +293,7 @@ public class PlaylistManager
 
         try
         {
-            string coversFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Covers");
+            string coversFolder = AppPaths.CoversFolder;
             if (!Directory.Exists(coversFolder)) return;
 
             // Собираем все пути обложек, которые реально используются:
