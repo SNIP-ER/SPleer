@@ -26,6 +26,10 @@ namespace SPleer
         private MusicLibrary? _musicLibrary;
         // История треков
         private List<int> _history = new();
+        // Треки, проигранные в текущем круге случайного режима (пути файлов)
+        private readonly HashSet<string> _played = new();
+        // Непроигранные треки текущего круга в случайном порядке. Первый = следующий.
+        private List<string>? _bag;
         // Явный порядок путей
         private List<string>? _activeOrder = null;
         // Текущий режим воспроизведения
@@ -307,6 +311,93 @@ namespace SPleer
         }
 
         /// <summary>
+        /// Начинает новый круг: забывает проигранные треки (кроме текущего) и сбрасывает мешок.
+        /// </summary>
+        private void ResetCircle()
+        {
+            _played.Clear();
+
+            if (_currentTrackPath != null)
+            {
+                _played.Add(_currentTrackPath);
+            }
+
+            _bag = null;
+        }
+
+        /// <summary>
+        /// Перемешивание списка (Фишер-Йетс).
+        /// </summary>
+        private static void Shuffle(List<string> list)
+        {
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int j = Random.Shared.Next(i + 1);
+                (list[i], list[j]) = (list[j], list[i]);
+            }
+        }
+
+        /// <summary>
+        /// Гарантирует, что в мешке есть треки: чистит его от лишнего, а если он пуст, собирает заново.
+        /// </summary>
+        private void EnsureBag(List<string> orderPaths)
+        {
+            var orderSet = orderPaths.ToHashSet();
+
+            // Очистка
+            _bag?.RemoveAll(p => _played.Contains(p) || !orderSet.Contains(p));
+            if (_bag is { Count: > 0 }) return;
+
+            var pool = orderPaths.Where(p => !_played.Contains(p)).ToList();
+
+            bool newCircle = pool.Count == 0;
+            if (newCircle)
+            {
+                // Все прослушаны: новый круг, в него входят все треки
+                _played.Clear();
+                pool = orderPaths.ToList();
+            }
+
+            Shuffle(pool);
+
+            if (newCircle && pool.Count > 1 && pool[0] == _currentTrackPath)
+            {
+                int j = Random.Shared.Next(1, pool.Count);
+                (pool[0], pool[j]) = (pool[j], pool[0]);
+            }
+
+            _bag = pool;
+        }
+
+        /// <summary>
+        /// Берёт следующий трек из мешка.
+        /// </summary>
+        private string TakeFromBag(List<string> orderPaths)
+        {
+            EnsureBag(orderPaths);
+
+            if (_bag!.Count == 0) return orderPaths[0];
+
+            string next = _bag[0];
+            _bag.RemoveAt(0);
+
+            return next;
+        }
+
+        /// <summary>
+        /// Возвращает трек, с которого ушли кнопкой "Назад", в начало мешка,
+        /// чтобы "Следующий" вернул его обратно, а не выбрал случайный.
+        /// </summary>
+        private void PutBackToBag(string? path)
+        {
+            if (path == null || _currentMode != PlaybackMode.Shuffle) return;
+
+            _played.Remove(path);
+            _bag ??= new List<string>();
+            _bag.Insert(0, path);
+        }
+
+        /// <summary>
         /// Воспроизвести трек по индексу в списке.
         /// </summary>
         /// <param name="index">Индекс трека, целое число.</param>
@@ -322,6 +413,7 @@ namespace SPleer
 
             _currentTrackIndex = index;
             _currentTrackPath = tracks[index].FilePath;
+            _played.Add(_currentTrackPath);
             PlayWithNormalization(tracks[index].FilePath);
         }
 
@@ -351,18 +443,7 @@ namespace SPleer
             string nextPath;
             if (_currentMode == PlaybackMode.Shuffle)
             {
-                if (orderPaths.Count == 1)
-                {
-                    nextPath = orderPaths[0];
-                }
-                else
-                {
-                    do
-                    {
-                        nextPath = orderPaths[Random.Shared.Next(orderPaths.Count)];
-                    }
-                    while (nextPath == currentPath);
-                }
+                nextPath = TakeFromBag(orderPaths);
             }
             else
             {
@@ -387,6 +468,11 @@ namespace SPleer
             var allTracks = _musicLibrary.GetAllTracks();
             if (allTracks.Count == 0) return;
 
+            // Трек, с которого уходим
+            string? leavingPath = _currentTrackIndex >= 0 && _currentTrackIndex < allTracks.Count
+                ? allTracks[_currentTrackIndex].FilePath
+                : null;
+
             while (_history.Count > 0)
             {
                 int prevIndex = _history[^1];
@@ -394,9 +480,11 @@ namespace SPleer
 
                 if (prevIndex < 0 || prevIndex >= allTracks.Count) continue;   // индекс устарел
 
+                PutBackToBag(leavingPath);
                 _currentTrackIndex = prevIndex;
                 _currentTrackPath = allTracks[prevIndex].FilePath;
                 PlayWithNormalization(_currentTrackPath);
+
                 return;
             }
 
@@ -410,6 +498,7 @@ namespace SPleer
             int prevLibraryIndex = allTracks.ToList().FindIndex(t => t.FilePath == orderPaths[prevOrderIndex]);
             if (prevLibraryIndex == -1) return;
 
+            PutBackToBag(leavingPath);
             _currentTrackIndex = prevLibraryIndex;
             _currentTrackPath = allTracks[prevLibraryIndex].FilePath;
             PlayWithNormalization(_currentTrackPath);
@@ -468,6 +557,7 @@ namespace SPleer
         public void SetActiveOrder(List<string>? orderedPaths)
         {
             _activeOrder = orderedPaths;
+            ResetCircle();
         }
 
 
@@ -480,6 +570,7 @@ namespace SPleer
         public void SetMode(PlaybackMode mode)
         {
             _currentMode = mode;
+            _bag = null;
         }
 
         /// <summary>
@@ -558,6 +649,8 @@ namespace SPleer
         /// <param name="newPath">Новый путь файла.</param>
         public void RenameCurrentTrackPath(string oldPath, string newPath)
         {
+            if (_played.Remove(oldPath)) _played.Add(newPath);
+
             if (_currentTrackPath == oldPath)
             {
                 _currentTrackPath = newPath;
