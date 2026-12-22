@@ -2038,6 +2038,10 @@ button:hover {
     box-shadow: 0 25px 50px -12px var(--shadow-medium);
 }
 
+#turn-content__now--content {
+    margin-bottom: 16px;
+}
+
 #player__history-popup--title {
     display: flex;
     margin-bottom: 24px;
@@ -2070,9 +2074,24 @@ button:hover {
 }
 
 #history-popup__turn-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+#turn-content__now--title,
+#turn-content__now--content,
+#turn-content__next--title {
+    flex: 0 0 auto;
+}
+
+#turn-content__next--content {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    padding: 6px 6px 12px;
 }
 
 #history-popup__history-content {
@@ -2081,7 +2100,10 @@ button:hover {
     min-height: 0;
     overflow-y: auto;
     padding: 6px 6px 12px;
-    mask-image: linear-gradient(to bottom, var(--black) calc(100% - 16px), transparent);
+}
+
+.fade-edges {
+    mask-image: linear-gradient(to bottom, transparent 0, var(--black) 16px, var(--black) calc(100% - 16px), transparent 100%);
 }
 
 .queue-text {
@@ -2123,6 +2145,28 @@ button:hover {
 
 .queue-text.active::after {
   opacity: 1;
+}
+
+.queue-title {
+    padding: 4px 12px 12px 12px;
+    font-family: 'Geist', sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 16px;
+    letter-spacing: 1.2px;
+    color: var(--text-primary);
+}
+
+.queue__row--now {
+    cursor: default;
+}
+
+.queue__row--now:hover {
+    background-color: transparent;
+}
+
+.queue__row--now .queue__title {
+    color: var(--accent-light);
 }
 
 

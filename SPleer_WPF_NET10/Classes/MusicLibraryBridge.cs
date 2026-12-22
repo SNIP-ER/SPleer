@@ -163,6 +163,30 @@ namespace SPleer
             Safe(() => JsonSerializer.Serialize(_library.GetAllTracks()), "[]");
 
         /// <summary>
+        /// Возвращает ближайшие треки очереди в виде JSON-строки.
+        /// </summary>
+        /// <param name="limit">Сколько треков вернуть максимум.</param>
+        public string GetQueueJson(int limit) =>
+            Safe(() =>
+            {
+                var byPath = _library.GetAllTracks().ToDictionary(t => t.FilePath);
+
+                var queue = _audioPlayer.GetUpcomingPaths(limit)
+                    .Where(byPath.ContainsKey)
+                    .Select(p => byPath[p])
+                    .ToList();
+
+                return JsonSerializer.Serialize(queue);
+            }, "[]");
+
+        /// <summary>
+        /// Запустить трек из очереди.
+        /// </summary>
+        /// <param name="position">Позиция в очереди (0 = следующий трек).</param>
+        public void PlayFromQueue(int position) =>
+            Safe(() => _audioPlayer.PlayFromQueue(position));
+
+        /// <summary>
         /// Возвращает историю прослушивания (от последнего к первому) в виде JSON-строки.
         /// </summary>
         /// <param name="limit">Сколько треков вернуть максимум.</param>

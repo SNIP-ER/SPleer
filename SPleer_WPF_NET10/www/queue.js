@@ -23,6 +23,7 @@ function closePopupQueue() {
 /**
  * Переключение вкладок Очереди и Истории.
  * @param {int} value - 0 это Очередь, 1 это История. 
+ * @async
  */
 async function toggleQueue(value) {
     const queue = document.getElementById('history-popup__turn-content');
@@ -31,7 +32,7 @@ async function toggleQueue(value) {
     const historyTab = document.getElementById('history-popup__history-title');
 
     if (value == 0) {
-        // await renderQueue();
+        await renderQueueTab();
         queue.classList.remove('u-hidden');
         history.classList.add('u-hidden');
         queueTab.classList.add('active');
@@ -46,7 +47,102 @@ async function toggleQueue(value) {
 }
 
 /**
+ * Отрисовка треков из очереди.
+ * @async
+ */
+async function renderQueue() {
+    const listContainer = document.getElementById('turn-content__next--content');
+
+    const json = await window.chrome.webview.hostObjects.musicLibrary.GetQueueJson(50);
+    const queue = JSON.parse(json);
+
+    const fragment = document.createDocumentFragment();
+
+    queue.forEach((track, index) => {
+        const row = document.createElement('div');
+        const coverSrc = getTrackCoverSrc(track);
+
+        row.className = 'queue__row';
+        row.id = `queue-row-${index}`;
+        row.innerHTML = `
+            <div class='queue__cover'>
+                <img class='queue__cover-img' src='${coverSrc}'>
+            </div>
+            <div class='queue__info'>
+                <div class='marquee queue__title'>${escapeHtml(track.Title)}</div>
+                <div class='marquee queue__col--artist'>${escapeHtml(track.Artist)}</div>
+            </div>
+        `;
+        row.addEventListener('click', () => playFromQueue(index));
+        fragment.appendChild(row);
+    });
+
+    listContainer.replaceChildren(fragment);
+    activateMarquees(listContainer);
+}
+
+/**
+ * Отрисовка текущего трека в блоке "Сейчас играет".
+ * @async
+ */
+async function renderNowPlaying() {
+    const container = document.getElementById('turn-content__now--content');
+
+    const tracks = await getCachedTracks();
+    const track = tracks[lastTrackIndex];
+
+    if (!track) {
+        container.replaceChildren();
+        return;
+    }
+
+    const row = document.createElement('div');
+    row.className = 'queue__row queue__row--now';
+    row.innerHTML = `
+        <div class='queue__cover'>
+            <img class='queue__cover-img' src='${getTrackCoverSrc(track)}'>
+        </div>
+        <div class='queue__info'>
+            <div class='marquee queue__title'>${escapeHtml(track.Title)}</div>
+            <div class='marquee queue__col--artist'>${escapeHtml(track.Artist)}</div>
+        </div>
+    `;
+
+    container.replaceChildren(row);
+    activateMarquees(container);
+}
+
+/**
+ * Отрисовка всей вкладки очереди: текущий трек и список ближайших.
+ * @async
+ */
+async function renderQueueTab() {
+    await Promise.all([renderNowPlaying(), renderQueue()]);
+}
+
+/**
+ * Запускает трек из очереди по его позиции в списке.
+ * @param {number} position - Позиция в очереди.
+ * @async
+ */
+async function playFromQueue(position) {
+    const lib = window.chrome.webview.hostObjects.musicLibrary;
+
+    removeTrackHighlight(lastTrackIndex);
+    await lib.PlayFromQueue(position);
+
+    lastTrackIndex = await lib.GetCurrentTrackIndex();
+    currentPlayingPath = await lib.GetCurrentTrackPath();
+
+    addTrackHighlight(lastTrackIndex);
+    showPauseButton();
+    startProgressUpdate();
+    await updateUIByIndex(lastTrackIndex);
+}
+
+/**
  * Отрисовка треков из истории.
+ * @async
  */
 async function renderHistory() {
     const listContainer = document.getElementById('history-popup__history-content');
@@ -109,5 +205,7 @@ function refreshQueuePopupIfOpen() {
     const historyTab = document.getElementById('history-popup__history-title');
     if (historyTab.classList.contains('active')) {
         renderHistory();
+    } else {
+        renderQueueTab();
     }
 }

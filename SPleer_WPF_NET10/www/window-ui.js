@@ -157,13 +157,6 @@ function initOutsideClickHandlers() {
             popup.classList.add('u-hidden');
         }
 
-        if (!queue.classList.contains('u-hidden') &&
-            !queue.contains(e.target) &&
-            e.target !== queueBtn &&
-            !queueBtn.contains(e.target)) {
-            queue.classList.add('u-hidden');
-        }
-
         if (!settingsPanel.classList.contains('u-hidden') &&
             !settingsPanel.contains(e.target) &&
             e.target !== settingsBtn &&

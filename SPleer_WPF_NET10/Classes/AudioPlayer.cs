@@ -419,6 +419,58 @@ namespace SPleer
         }
 
         /// <summary>
+        /// Пути ближайших треков в том порядке, в котором они будут играть (без извлечения из мешка).
+        /// </summary>
+        /// <param name="limit">Сколько треков вернуть максимум.</param>
+        public List<string> GetUpcomingPaths(int limit)
+        {
+            var result = new List<string>();
+            if (_musicLibrary == null || limit <= 0) return result;
+
+            var allTracks = _musicLibrary.GetAllTracks();
+            if (allTracks.Count == 0) return result;
+
+            // Тот же порядок, что и в PlayNext
+            List<string> orderPaths = _activeOrder ?? allTracks.Select(t => t.FilePath).ToList();
+            if (orderPaths.Count == 0) return result;
+
+            if (_currentMode == PlaybackMode.Shuffle)
+            {
+                EnsureBag(orderPaths);
+                result.AddRange(_bag!.Take(limit));
+            }
+            else
+            {
+                int current = _currentTrackPath != null ? orderPaths.IndexOf(_currentTrackPath) : -1;
+
+                int count = Math.Min(limit, Math.Max(orderPaths.Count - 1, 1));
+                for (int k = 1; k <= count; k++)
+                {
+                    result.Add(orderPaths[(current + k) % orderPaths.Count]);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Запускает трек из очереди по его позиции в списке ближайших треков.
+        /// </summary>
+        /// <param name="position">Позиция в очереди (0 = следующий трек).</param>
+        public void PlayFromQueue(int position)
+        {
+            if (_musicLibrary == null || position < 0) return;
+
+            var upcoming = GetUpcomingPaths(position + 1);
+            if (position >= upcoming.Count) return;
+
+            int index = _musicLibrary.IndexOfPath(upcoming[position]);
+            if (index == -1) return;
+
+            PlayByIndex(index);
+        }
+
+        /// <summary>
         /// Воспроизвести трек по индексу в списке.
         /// </summary>
         /// <param name="index">Индекс трека, целое число.</param>
