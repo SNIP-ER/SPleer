@@ -148,13 +148,18 @@ function initOutsideClickHandlers() {
         const settingsPanel = document.getElementById('player__settings');
         const settingsBtn = document.getElementById('top-bar__settings');
         const queue = document.getElementById('player__history-popup');
-        const queueBtn = document.getElementById('player__history-icon');
+        const player = document.getElementById('player');
 
         if (!popup.classList.contains('u-hidden') &&
             !popup.contains(e.target) &&
             e.target !== playlistBtn &&
             !playlistBtn.contains(e.target)) {
             popup.classList.add('u-hidden');
+        }
+
+        if (!queue.classList.contains('u-hidden') &&
+            !e.composedPath().includes(player)) {
+            queue.classList.add('u-hidden');
         }
 
         if (!settingsPanel.classList.contains('u-hidden') &&
