@@ -55,7 +55,7 @@ function applyTranslations() {
 function sendTrayStrings() {
     const open = t('tray.open');
     const exit = t('tray.exit');
-    window.chrome.webview.hostObjects.musicLibrary.SetTrayStrings(
+    bridge.SetTrayStrings(
         open === 'tray.open' ? '' : open,
         exit === 'tray.exit' ? '' : exit
     );

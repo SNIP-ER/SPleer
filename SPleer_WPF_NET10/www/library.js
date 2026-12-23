@@ -18,7 +18,7 @@ function beginLoading() {
     clearTimeout(loadingIndicatorTimer);
     loadingIndicatorTimer = setTimeout(async () => {
         // Скан мог закончиться, пока шла задержка
-        if (!await window.chrome.webview.hostObjects.musicLibrary.IsScanning()) {
+        if (!await bridge.IsScanning()) {
             endLoading();
             return;
         }
@@ -53,7 +53,7 @@ function showLoadingIndicator() {
  * @async
  */
 async function initLibrary() {
-    if (await window.chrome.webview.hostObjects.musicLibrary.IsScanning()) {
+    if (await bridge.IsScanning()) {
         beginLoading();
     }
     
@@ -61,7 +61,7 @@ async function initLibrary() {
     showPlayButton();
     toggleControl(0);
 
-    const json = await window.chrome.webview.hostObjects.musicLibrary.GetTracksJson();
+    const json = await bridge.GetTracksJson();
     const tracks = await getCachedTracks();
 
     if (tracks.length > 0) {

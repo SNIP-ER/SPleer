@@ -6,7 +6,7 @@ async function openPlaylist(id, name, count, coverPath, duration) {
     currentPlaylistId = id;
     currentPlaylistData = { id, name, count, coverPath, duration };
     
-    const tracksJson = await window.chrome.webview.hostObjects.musicLibrary.GetPlaylistTracksJson(id);
+    const tracksJson = await bridge.GetPlaylistTracksJson(id);
     const tracks = JSON.parse(tracksJson);
 
     const totalDuration = formatTotalDuration(tracks);
@@ -59,9 +59,9 @@ async function openPlaylist(id, name, count, coverPath, duration) {
         coverElement.addEventListener('click', async (e) => {
             if (e.target.closest('.playlist__header--cover-remove')) return;
 
-            const filePath = await window.chrome.webview.hostObjects.musicLibrary.PickCoverImage();
+            const filePath = await bridge.PickCoverImage();
             if (filePath) {
-                await window.chrome.webview.hostObjects.musicLibrary.SetPlaylistCover(id, filePath);
+                await bridge.SetPlaylistCover(id, filePath);
                 const newCoverPath = `Covers/playlist_${id}.${filePath.split('.').pop()}`;
 
                 currentPlaylistData.coverPath = newCoverPath; // обновляем общее состояние
@@ -104,10 +104,10 @@ async function updatePlaylistPlayButton() {
     const pauseBtn = document.querySelector('.playlist-pause');
     if (!playBtn || !pauseBtn) return;
 
-    const state = await window.chrome.webview.hostObjects.musicLibrary.GetPlayerState();
-    const currentTrackPath = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackPath();
+    const state = await bridge.GetPlayerState();
+    const currentTrackPath = await bridge.GetCurrentTrackPath();
 
-    const tracksJson = await window.chrome.webview.hostObjects.musicLibrary.GetPlaylistTracksJson(currentPlaylistId);
+    const tracksJson = await bridge.GetPlaylistTracksJson(currentPlaylistId);
     const tracks = JSON.parse(tracksJson);
     const isCurrentTrackInPlaylist = tracks.some(t => t.FilePath === currentTrackPath);
 
@@ -197,10 +197,10 @@ async function updatePlaylistTrackHighlight() {
 
     clearPlaylistTrackHighlight();
 
-    const currentTrackPath = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackPath();
+    const currentTrackPath = await bridge.GetCurrentTrackPath();
     if (!currentTrackPath) return;
 
-    const tracksJson = await window.chrome.webview.hostObjects.musicLibrary.GetPlaylistTracksJson(currentPlaylistId);
+    const tracksJson = await bridge.GetPlaylistTracksJson(currentPlaylistId);
     const tracks = JSON.parse(tracksJson);
     const index = tracks.findIndex(t => t.FilePath === currentTrackPath);
 
@@ -218,14 +218,14 @@ async function updatePlaylistTrackHighlight() {
  */
 async function getPlaylistCoverSrc(playlist) {
     if (playlist.CoverPath) {
-        const exists = await window.chrome.webview.hostObjects.musicLibrary.FileExists(playlist.CoverPath);
+        const exists = await bridge.FileExists(playlist.CoverPath);
         if (exists) {
-            const lastModified = await window.chrome.webview.hostObjects.musicLibrary.GetFileLastModified(playlist.CoverPath);
+            const lastModified = await bridge.GetFileLastModified(playlist.CoverPath);
             return coverUrl(playlist.CoverPath, lastModified);
         }
     }
 
-    const firstTrackCover = await window.chrome.webview.hostObjects.musicLibrary.GetFirstTrackCoverPath(playlist.Id);
+    const firstTrackCover = await bridge.GetFirstTrackCoverPath(playlist.Id);
     if (firstTrackCover) return coverUrl(firstTrackCover);
 
     return 'https://splayer.web/Image/no-cover.svg';
@@ -248,7 +248,7 @@ async function refreshPlaylistCoverUI(coverElement, playlist) {
             removeBtn.className = 'playlist__header--cover-remove';
             removeBtn.addEventListener('click', async (e) => {
                 e.stopPropagation();
-                await window.chrome.webview.hostObjects.musicLibrary.RemovePlaylistCover(playlist.Id);
+                await bridge.RemovePlaylistCover(playlist.Id);
 
                 currentPlaylistData.coverPath = null;
                 playlist.CoverPath = null;
@@ -267,7 +267,7 @@ async function refreshPlaylistCoverUI(coverElement, playlist) {
  * @async
  */
 async function createPlaylist() {
-    await window.chrome.webview.hostObjects.musicLibrary.CreatePlaylist(t('playlist.newName'));
+    await bridge.CreatePlaylist(t('playlist.newName'));
     await loadPlaylists(); // Обновить список
     
     const popup = document.getElementById('player__add-popup');
@@ -285,7 +285,7 @@ async function createPlaylist() {
 async function renamePlaylist(playlistId, newName) {
     if (!newName.trim()) return;
 
-    await window.chrome.webview.hostObjects.musicLibrary.RenamePlaylist(playlistId, newName.trim());
+    await bridge.RenamePlaylist(playlistId, newName.trim());
     
     const titleElement = document.querySelector('#playlist__header--text');
     if (titleElement) {
@@ -299,7 +299,7 @@ async function renamePlaylist(playlistId, newName) {
  * @async
  */
 async function deletePlaylist(playlistId) {
-    await window.chrome.webview.hostObjects.musicLibrary.DeletePlaylist(playlistId);
+    await bridge.DeletePlaylist(playlistId);
     toggleTab(1); 
 }
 
@@ -309,12 +309,12 @@ async function deletePlaylist(playlistId) {
  * @async
  */
 async function addToPlaylist(playlistId) {
-    const currentTrackPath = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackPath();
+    const currentTrackPath = await bridge.GetCurrentTrackPath();
     if (!currentTrackPath) {
         return;
     }
 
-    await window.chrome.webview.hostObjects.musicLibrary.AddTrackToPlaylist(playlistId, currentTrackPath);
+    await bridge.AddTrackToPlaylist(playlistId, currentTrackPath);
     openPlaylistsList();
     loadPlaylists();
 
@@ -331,10 +331,10 @@ async function addToPlaylist(playlistId) {
  * @async
  */
 async function removeFromPlaylist(playlistId, trackPath) {
-    const currentTrackPath = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackPath();
+    const currentTrackPath = await bridge.GetCurrentTrackPath();
     if (!currentTrackPath) return;
 
-    await window.chrome.webview.hostObjects.musicLibrary.RemoveTrackFromPlaylist(playlistId, currentTrackPath);
+    await bridge.RemoveTrackFromPlaylist(playlistId, currentTrackPath);
     if (currentPlaylistId === playlistId && currentPlaylistData) {
         openPlaylist(currentPlaylistData.id, currentPlaylistData.name, currentPlaylistData.count, currentPlaylistData.coverPath, currentPlaylistData.duration);
     }
@@ -353,7 +353,7 @@ async function loadPlaylists() {
     const container = document.getElementById('playlists-grid');
 
     // Получение плейлистов
-    const json = await window.chrome.webview.hostObjects.musicLibrary.GetPlaylistsJson();
+    const json = await bridge.GetPlaylistsJson();
     const playlists = JSON.parse(json);
     const covers = await Promise.all(playlists.map(p => getPlaylistCoverSrc(p)));
 
@@ -401,8 +401,8 @@ async function loadPlaylists() {
 async function openPlaylistsList() {
     const popup = document.getElementById('player__add-popup');
 
-    cachedPopupCurrentTrackPath = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackPath();
-    const json = await window.chrome.webview.hostObjects.musicLibrary.GetPlaylistsJson();
+    cachedPopupCurrentTrackPath = await bridge.GetCurrentTrackPath();
+    const json = await bridge.GetPlaylistsJson();
     cachedPopupPlaylists = JSON.parse(json);
 
     await renderPlaylistPopupItems(cachedPopupPlaylists);
@@ -428,7 +428,7 @@ async function renderPlaylistPopupItems(playlists) {
 
         let isAdded = false;
         if (cachedPopupCurrentTrackPath) {
-            isAdded = await window.chrome.webview.hostObjects.musicLibrary.IsTrackInPlaylist(playlist.Id, cachedPopupCurrentTrackPath);
+            isAdded = await bridge.IsTrackInPlaylist(playlist.Id, cachedPopupCurrentTrackPath);
         }
 
         const actionDiv = isAdded

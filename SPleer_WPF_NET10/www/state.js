@@ -19,7 +19,7 @@ const sortConfigs = {
         headerContainer: '.playlist--library__row--header',
         column: null,
         ascending: true,
-        fetch: async () => JSON.parse(await window.chrome.webview.hostObjects.musicLibrary.GetPlaylistTracksJson(currentPlaylistId)),
+        fetch: async () => JSON.parse(await bridge.GetPlaylistTracksJson(currentPlaylistId)),
         render: (tracks) => renderPlaylistRows(tracks, currentPlaylistId),
     },
 }
@@ -82,6 +82,12 @@ const marqueeResizeObserver = new ResizeObserver(entries => {
 
 const marqueeObserved = new WeakSet();
 
+/**
+ * Мост к C# (MusicLibraryBridge).
+ * Один объект на всё приложение.
+ */
+const bridge = window.chrome.webview.hostObjects.musicLibrary;
+
 
 let loadingIndicatorTimer = null;
 let loadingIndicatorVisible = false;
@@ -112,7 +118,7 @@ let cachedPopupCurrentTrackPath = null;
 function refreshTracksCache() {
     const seq = ++tracksFetchSeq;
     const request = (async () => {
-        const json = await window.chrome.webview.hostObjects.musicLibrary.GetTracksJson();
+        const json = await bridge.GetTracksJson();
         const tracks = JSON.parse(json);
 
         if (seq === tracksFetchSeq) {
@@ -284,7 +290,7 @@ function activateMarquees(root = document) {
 async function applyActiveOrder(orderedPaths) {
     const json = orderedPaths ? JSON.stringify(orderedPaths) : null;
     if (json === lastActiveOrderJson) return;
-    await window.chrome.webview.hostObjects.musicLibrary.SetActiveOrderJson(json);
+    await bridge.SetActiveOrderJson(json);
     lastActiveOrderJson = json;
 }
 
@@ -338,6 +344,6 @@ document.getElementById('time-progress').addEventListener('input', async (e) => 
     const slider = document.getElementById('time-progress');
     const percent = (seconds / slider.max) * 100;
 
-    await window.chrome.webview.hostObjects.musicLibrary.SeekTo(seconds);
+    await bridge.SeekTo(seconds);
     slider.style.setProperty('--volume', `${percent}%`);
 });

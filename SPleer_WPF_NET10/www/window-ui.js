@@ -91,7 +91,7 @@ function initWindowControls() {
 
         const now = Date.now();
         if (now - lastClickTime < 400) {
-            window.chrome.webview.hostObjects.musicLibrary.MaximizeRestoreWindow();
+            bridge.MaximizeRestoreWindow();
             lastClickTime = 0;
             isDragging = false;
             return;
@@ -100,22 +100,22 @@ function initWindowControls() {
         lastClickTime = now;
         if (e.target.tagName !== 'BUTTON') {
             isDragging = true;
-            window.chrome.webview.hostObjects.musicLibrary.StartDrag();
+            bridge.StartDrag();
         }
     });
 
     document.addEventListener('mouseup', () => { isDragging = false; });
 
     document.getElementById('minimize-btn').addEventListener('click', () => {
-        window.chrome.webview.hostObjects.musicLibrary.MinimizeWindow();
+        bridge.MinimizeWindow();
     });
 
     document.getElementById('maximize-btn').addEventListener('click', () => {
-        window.chrome.webview.hostObjects.musicLibrary.MaximizeRestoreWindow();
+        bridge.MaximizeRestoreWindow();
     });
 
     document.getElementById('close-btn').addEventListener('click', () => {
-        window.chrome.webview.hostObjects.musicLibrary.CloseWindow();
+        bridge.CloseWindow();
     });
 }
 
@@ -135,7 +135,7 @@ function updateMaximizeIcon(maximized) {
  * Растягивание окна.
  */
 function startResize(direction) {
-    window.chrome.webview.hostObjects.musicLibrary.StartResize(direction);
+    bridge.StartResize(direction);
 }
 
 /**

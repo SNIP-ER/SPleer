@@ -8,7 +8,7 @@ let maximizedScale = 'none';
  * @async
  */
 async function getSavedSettings() {
-    const json = await window.chrome.webview.hostObjects.musicLibrary.GetSettingsJson();
+    const json = await bridge.GetSettingsJson();
     return JSON.parse(json);
 }
 
@@ -19,7 +19,7 @@ async function getSavedSettings() {
  */
 async function applySettingsOnStartup(savedSettings) {
     const normalizationEnabled = savedSettings.normalization !== false && savedSettings.normalization !== 'false';
-    await window.chrome.webview.hostObjects.musicLibrary.SetNormalizationEnabled(normalizationEnabled);
+    await bridge.SetNormalizationEnabled(normalizationEnabled);
 
     const theme = savedSettings.theme || 'Dark';
     document.documentElement.setAttribute('data-theme', theme.toLowerCase());
@@ -62,7 +62,7 @@ async function settings(value) {
 async function renderSettings() {
     const container = document.getElementById('player__settings--list');
 
-    const savedJson = await window.chrome.webview.hostObjects.musicLibrary.GetSettingsJson();
+    const savedJson = await bridge.GetSettingsJson();
     const saved = JSON.parse(savedJson);
 
     const fragment = document.createDocumentFragment();
@@ -151,7 +151,7 @@ function renderControl(setting, currentValue) {
  * @async
  */
 async function updateSetting(key, value) {
-    await window.chrome.webview.hostObjects.musicLibrary.SetSetting(key, String(value));
+    await bridge.SetSetting(key, String(value));
 
     if (key === 'theme') {
         document.documentElement.setAttribute('data-theme', value.toLowerCase());
@@ -182,7 +182,7 @@ async function updateSetting(key, value) {
         }
     }
     if (key === 'playbackMode') {
-        await window.chrome.webview.hostObjects.musicLibrary.SetLoudnessMode(String(value));
+        await bridge.SetLoudnessMode(String(value));
     }
     if (key === 'scale' || key === 'scaleMaximized') {
         if (key === 'scale') windowedScale = Number(value) || 100;
@@ -190,7 +190,7 @@ async function updateSetting(key, value) {
         applyScale();
     }
     if (key === 'normalization') {
-        await window.chrome.webview.hostObjects.musicLibrary.SetNormalizationEnabled(value === true || value === 'true');
+        await bridge.SetNormalizationEnabled(value === true || value === 'true');
     }
 }
 
@@ -200,13 +200,12 @@ async function updateSetting(key, value) {
  * @async
  */
 async function pickSettingFolder(key) {
-    const lib = window.chrome.webview.hostObjects.musicLibrary;
-    const path = await lib.PickFolder();
+    const path = await bridge.PickFolder();
     if (!path) return;
 
     beginLoading();
     try {
-        const ok = await lib.SetMusicFolderPath(path);
+        const ok = await bridge.SetMusicFolderPath(path);
         if (!ok) endLoading(); // скан не стартовал, события не будет
     }
     catch (e) {
@@ -226,7 +225,7 @@ async function clearCoverCache(btn) {
     btn.disabled = true;
 
     try {
-        await window.chrome.webview.hostObjects.musicLibrary.CleanupOrphanedCovers();
+        await bridge.CleanupOrphanedCovers();
         btn.textContent = t('settings.clearCover.done');
     } catch (e) {
         btn.textContent = t('settings.clearCover.error');
@@ -247,6 +246,6 @@ function applyScale() {
     const percent = Number(useMaximized ? maximizedScale : windowedScale) || 100;
     const factor = percent / 100;
 
-    window.chrome.webview.hostObjects.musicLibrary.SetZoom(factor);
+    bridge.SetZoom(factor);
     document.documentElement.style.setProperty('--ui-zoom', factor);
 }

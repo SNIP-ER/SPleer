@@ -14,15 +14,15 @@ async function playOrResume() {
 
         if (tracks.length === 0) return;
 
-        await window.chrome.webview.hostObjects.musicLibrary.ResumeTrack();
+        await bridge.ResumeTrack();
 
-        const currentIndex = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackIndex();
+        const currentIndex = await bridge.GetCurrentTrackIndex();
 
         if (currentIndex < 0) {
-            await window.chrome.webview.hostObjects.musicLibrary.PlayFirstIfNotPlaying();
+            await bridge.PlayFirstIfNotPlaying();
         }
 
-        const newIndex = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackIndex();
+        const newIndex = await bridge.GetCurrentTrackIndex();
 
         if (newIndex >= 0) {
             await updateUIByIndex(newIndex);
@@ -39,7 +39,7 @@ async function playOrResume() {
  * @async
  */
 async function pause() {
-    await window.chrome.webview.hostObjects.musicLibrary.PauseTrack();
+    await bridge.PauseTrack();
     showPlayButton();
     stopProgressUpdate();
 }
@@ -54,17 +54,17 @@ async function playByPath(filePath) {
     if (tracks.length === 0) return;
 
     if (currentPlayingPath === filePath) {
-        const state = await window.chrome.webview.hostObjects.musicLibrary.GetPlayerState();
+        const state = await bridge.GetPlayerState();
 
         if (state === 1) {
-            await window.chrome.webview.hostObjects.musicLibrary.PauseTrack();
+            await bridge.PauseTrack();
             showPlayButton();
             stopProgressUpdate();
         } else {
-            await window.chrome.webview.hostObjects.musicLibrary.ResumeTrack();
-            const newState = await window.chrome.webview.hostObjects.musicLibrary.GetPlayerState();
+            await bridge.ResumeTrack();
+            const newState = await bridge.GetPlayerState();
             if (newState === 0) {
-                await window.chrome.webview.hostObjects.musicLibrary.PlayTrack(filePath);
+                await bridge.PlayTrack(filePath);
             }
             showPauseButton();
             startProgressUpdate();
@@ -77,7 +77,7 @@ async function playByPath(filePath) {
     if (index === -1) return;
 
     removeTrackHighlight(lastTrackIndex);
-    await window.chrome.webview.hostObjects.musicLibrary.PlayByIndex(index);
+    await bridge.PlayByIndex(index);
     addTrackHighlight(index);
 
     lastTrackIndex = index;
@@ -91,23 +91,23 @@ async function playByPath(filePath) {
  * @async
  */
 async function playPlaylist() {
-    const tracksJson = await window.chrome.webview.hostObjects.musicLibrary.GetPlaylistTracksJson(currentPlaylistId);
+    const tracksJson = await bridge.GetPlaylistTracksJson(currentPlaylistId);
     const tracks = JSON.parse(tracksJson);
     if (tracks.length === 0) return;
 
-    const state = await window.chrome.webview.hostObjects.musicLibrary.GetPlayerState();
-    const currentTrackPath = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackPath();
+    const state = await bridge.GetPlayerState();
+    const currentTrackPath = await bridge.GetCurrentTrackPath();
     const isCurrentTrackInPlaylist = tracks.some(t => t.FilePath === currentTrackPath);
 
     if (state === 1 && isCurrentTrackInPlaylist) {
-        await window.chrome.webview.hostObjects.musicLibrary.PauseTrack();
+        await bridge.PauseTrack();
         showPlayButton();
         stopProgressUpdate();
         return;
     }
 
     if (isCurrentTrackInPlaylist) {
-        await window.chrome.webview.hostObjects.musicLibrary.ResumeTrack();
+        await bridge.ResumeTrack();
     } else {
         await playByPath(tracks[0].FilePath);
     }
@@ -128,13 +128,13 @@ async function flipTrack(param) {
 
     removeTrackHighlight(lastTrackIndex);
     if (param === 0) {
-        await window.chrome.webview.hostObjects.musicLibrary.PlayNext();
+        await bridge.PlayNext();
     } else if (param === 1) {
-        await window.chrome.webview.hostObjects.musicLibrary.PlayPrevious();
+        await bridge.PlayPrevious();
     }
 
-    lastTrackIndex = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackIndex();
-    currentPlayingPath = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackPath();
+    lastTrackIndex = await bridge.GetCurrentTrackIndex();
+    currentPlayingPath = await bridge.GetCurrentTrackPath();
     addTrackHighlight(lastTrackIndex);
     showPauseButton();
     startProgressUpdate();
@@ -146,7 +146,7 @@ async function flipTrack(param) {
  * @async
  */
 async function updateUIForCurrentTrack() {
-    const currentIndex = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentTrackIndex();
+    const currentIndex = await bridge.GetCurrentTrackIndex();
     if (currentIndex < 0) return;
 
     await updateUIByIndex(currentIndex);
@@ -202,11 +202,11 @@ function toggleMode() {
     if (isActive) {
         btn.classList.remove('active');
         btn2?.classList.remove('active');
-        window.chrome.webview.hostObjects.musicLibrary.SetMode('sequential');
+        bridge.SetMode('sequential');
     } else {
         btn.classList.add('active');
         btn2?.classList.add('active');
-        window.chrome.webview.hostObjects.musicLibrary.SetMode('shuffle');
+        bridge.SetMode('shuffle');
     }
 }
 
@@ -223,7 +223,7 @@ function toggleRepeat() {
         btn.classList.add('active');
     }
 
-    window.chrome.webview.hostObjects.musicLibrary.ToggleRepeatOne();
+    bridge.ToggleRepeatOne();
 }
 
 /**
@@ -258,12 +258,12 @@ function changeVolume(value) {
     const volume = value / 100;
     const slider = document.getElementById('player__volume-slider');
 
-    window.chrome.webview.hostObjects.musicLibrary.SetVolume(volume);
+    bridge.SetVolume(volume);
     slider.style.setProperty('--volume', `${value}%`);
 
     clearTimeout(volumeSaveDebounceTimer);
     volumeSaveDebounceTimer = setTimeout(async () => {
-        await window.chrome.webview.hostObjects.musicLibrary.SetSetting('volume', String(value));
+        await bridge.SetSetting('volume', String(value));
     }, 300);
 }
 
@@ -279,7 +279,7 @@ async function initVolume(savedSettings) {
     savedVolume = storedVolume > 0 ? storedVolume : 40;
     volumeSlider.value = storedVolume;
     volumeSlider.style.setProperty('--volume', `${storedVolume}%`);
-    await window.chrome.webview.hostObjects.musicLibrary.SetVolume(storedVolume / 100);
+    await bridge.SetVolume(storedVolume / 100);
 
     const volumeIcon = document.getElementById('player__volume-icon');
     const volumeNotIcon = document.getElementById('player__volumeNot-icon');
@@ -346,8 +346,8 @@ function startProgressUpdate() {
     stopProgressUpdate();
 
     updateInterval = setInterval(async () => {
-        const current = await window.chrome.webview.hostObjects.musicLibrary.GetCurrentPosition();
-        const total = await window.chrome.webview.hostObjects.musicLibrary.GetTotalDuration();
+        const current = await bridge.GetCurrentPosition();
+        const total = await bridge.GetTotalDuration();
         const slider = document.getElementById('time-progress');
         const percent = total > 0 ? (current / total) * 100 : 0;
 

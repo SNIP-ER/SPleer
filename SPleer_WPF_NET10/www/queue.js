@@ -53,7 +53,7 @@ async function toggleQueue(value) {
 async function renderQueue() {
     const listContainer = document.getElementById('turn-content__next--content');
 
-    const json = await window.chrome.webview.hostObjects.musicLibrary.GetQueueJson(50);
+    const json = await bridge.GetQueueJson(50);
     const queue = JSON.parse(json);
 
     const fragment = document.createDocumentFragment();
@@ -126,13 +126,11 @@ async function renderQueueTab() {
  * @async
  */
 async function playFromQueue(position) {
-    const lib = window.chrome.webview.hostObjects.musicLibrary;
-
     removeTrackHighlight(lastTrackIndex);
-    await lib.PlayFromQueue(position);
+    await bridge.PlayFromQueue(position);
 
-    lastTrackIndex = await lib.GetCurrentTrackIndex();
-    currentPlayingPath = await lib.GetCurrentTrackPath();
+    lastTrackIndex = await bridge.GetCurrentTrackIndex();
+    currentPlayingPath = await bridge.GetCurrentTrackPath();
 
     addTrackHighlight(lastTrackIndex);
     showPauseButton();
@@ -147,7 +145,7 @@ async function playFromQueue(position) {
 async function renderHistory() {
     const listContainer = document.getElementById('history-popup__history-content');
 
-    const json = await window.chrome.webview.hostObjects.musicLibrary.GetHistoryJson(50);
+    const json = await bridge.GetHistoryJson(50);
     const history = JSON.parse(json);
 
     const fragment = document.createDocumentFragment();
@@ -181,13 +179,11 @@ async function renderHistory() {
  * @async
  */
 async function playFromHistory(position) {
-    const lib = window.chrome.webview.hostObjects.musicLibrary;
-
     removeTrackHighlight(lastTrackIndex);
-    await lib.PlayFromHistory(position);
+    await bridge.PlayFromHistory(position);
 
-    lastTrackIndex = await lib.GetCurrentTrackIndex();
-    currentPlayingPath = await lib.GetCurrentTrackPath();
+    lastTrackIndex = await bridge.GetCurrentTrackIndex();
+    currentPlayingPath = await bridge.GetCurrentTrackPath();
 
     addTrackHighlight(lastTrackIndex);
     showPauseButton();

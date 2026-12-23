@@ -77,7 +77,6 @@
     --bg-card-btn: rgba(183, 223, 255, 0.08);
     --bg-separator: #D9D2DC;
     --bg-play: #00e568;
-    --bg-play-dark: #004119;
 
     --text-primary: #1A2233;
     --text-secondary: #8A8F9C;
@@ -86,9 +85,6 @@
     --text-muted: rgba(0, 0, 0, 0.5);
     --text-add-header: rgba(74, 69, 82, 0.8);
     --text-add-search: rgba(74, 69, 82, 0.4);
-
-    --accent: #004CCA;
-    --accent-light: #0062FF;
 
     --border-default: rgba(0, 0, 0, 0.1);
     --border-light: rgba(0, 0, 0, 0.15);
@@ -99,14 +95,12 @@
     --border-dark: rgba(77, 67, 84, 0.15);
     --border-table: rgba(77, 67, 84, 0.15);
     --border-card: rgba(77, 67, 84, 0.2);
-    --border-recycleBin: rgba(200, 80, 80, 0.8);
 
     --shadow-heavy: rgba(0, 0, 0, 0.15);
     --shadow-medium: rgba(0, 0, 0, 0.1);
     --shadow-light: rgba(0, 0, 0, 0.05);
     --shadow-glow: rgba(0, 76, 202, 0.2);
     --shadow-glow-sm: rgba(0, 76, 202, 0.08);
-    --shadow-card: rgba(0, 0, 0, 0.05);
     --shadow-card-add: rgba(221, 183, 255, 0.15);
 
     --grad-blue: rgba(0, 98, 255, 0.12);
@@ -117,8 +111,6 @@
 
     --glow-blue: rgba(0, 98, 255, 0.1);
     --glow-white: rgba(120, 90, 150, 0.08);
-
-    --black: black;
 }
 
 
@@ -267,10 +259,6 @@ button:hover {
 
 .cursor-pointer {
     cursor: pointer;
-}
-
-.icon-white {
-    fill: var(--text-white);
 }
 
 .time-label {
@@ -451,9 +439,7 @@ button:hover {
 
 
 /* БОКОВАЯ ПАНЕЛЬ (SIDEBAR) */
-#sidebar {
-    top: 0;
-    left: 0;
+#sidebar {  
     width: 250px;
     height: 100vh;
     flex-shrink: 0;
@@ -461,6 +447,7 @@ button:hover {
     gap: 8px;
     background-color: var(--bg-sidebar);
     border-right: 1px solid var(--border-dark);
+    border-top-right-radius: 12px;
     backdrop-filter: blur(24px);
 }
 
@@ -601,8 +588,6 @@ button:hover {
 /* ОСНОВНАЯ ОБЛАСТЬ (MAIN) */
 #main {
     position: relative;
-    top: 0;
-    left: 0;
     flex: 1;
     height: 100vh;
     overflow: hidden;
@@ -658,14 +643,8 @@ button:hover {
     color: var(--text-secondary);
 }
 
-#search-input:focus {
-    outline: none;
-}
-
 #top-bar__actions {
     display: flex;
-    right: 0;
-    left: auto;
     gap: 20px;
     margin: 16px 24px 16px auto;
     text-align: left;
@@ -1516,7 +1495,6 @@ button:hover {
     font-family: 'Hanken Grotesk', sans-serif;
     font-weight: 700;
     font-size: 30px;
-    line-height: 36px;
     line-height: 1.3;
     letter-spacing: 0.3px;
     color: var(--text-primary);
@@ -1852,10 +1830,6 @@ button:hover {
 
 #playlist-popup-search-input::placeholder {
     color: var(--text-secondary);
-}
-
-#playlist-popup-search-input:focus {
-    outline: none;
 }
 
 #player__add-popup-new {
