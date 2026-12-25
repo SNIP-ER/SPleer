@@ -334,9 +334,11 @@ function renderLibraryRows(tracks) {
             </div>
             <div class='marquee library__text library__text--cell library__col--artist'>${escapeHtml(track.Artist)}</div>
             <div class='marquee library__text library__text--cell library__col--album'>${escapeHtml(track.Album) || '—'}</div>
+            <div class='library__col--queue icon-btn cursor-pointer' data-i18n-tooltip="tooltip.addToQueue"><img src='Image/add-queue.svg'></div>
             <div class='library__text library__text--time'>${track.DurationFormatted}</div>
         `;
         row.addEventListener('click', () => playByPath(track.FilePath));
+        row.querySelector('.library__col--queue').addEventListener('click', (e) => onQueueButtonClick(e, track.FilePath));
         container.appendChild(row);
     });
 

@@ -312,6 +312,13 @@ namespace SPleer
             _audioPlayer.SetActiveOrder(orderedPaths);
         }
 
+        /// <summary>
+        /// Добавить трек в очередь (он сыграет раньше автоматической очереди).
+        /// </summary>
+        /// <param name="path">Путь к файлу трека.</param>
+        public void AddToQueue(string path) =>
+            Safe(() => _audioPlayer.AddToQueue(path));
+
 
         // --- ГРОМКОСТЬ ---
 

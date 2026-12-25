@@ -205,3 +205,30 @@ function refreshQueuePopupIfOpen() {
         renderQueueTab();
     }
 }
+
+/**
+ * Добавляет трек в очередь.
+ * @param {string} path - Путь к файлу трека.
+ * @async
+ */
+async function addToQueue(path) {
+    await window.chrome.webview.hostObjects.musicLibrary.AddToQueue(path);
+    refreshQueuePopupIfOpen();
+}
+
+/**
+ * Обработчик клика по кнопке "Добавить в очередь".
+ * @param {MouseEvent} e - Событие клика.
+ * @param {string} path - Путь к файлу трека.
+ */
+function onQueueButtonClick(e, path) {
+    e.stopPropagation();   // не запускать сам трек
+
+    const img = e.currentTarget.querySelector('img');
+    img?.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(0.7)' }, { transform: 'scale(1)' }],
+        { duration: 250, easing: 'ease-out' }
+    );
+
+    addToQueue(path);
+}

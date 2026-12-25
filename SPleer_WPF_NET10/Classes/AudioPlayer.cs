@@ -33,6 +33,8 @@ namespace SPleer
         private readonly HashSet<string> _played = new();
         // Непроигранные треки текущего круга в случайном порядке. Первый = следующий.
         private List<string>? _bag;
+        // Треки, добавленные в очередь вручную (пути)
+        private readonly List<string> _userQueue = new();
         // Явный порядок путей
         private List<string>? _activeOrder = null;
         // Текущий режим воспроизведения
@@ -425,6 +427,30 @@ namespace SPleer
         }
 
         /// <summary>
+        /// Добавляет трек в очередь вручную. Такие треки играют раньше автоматической очереди.
+        /// </summary>
+        public void AddToQueue(string path)
+        {
+            if (_musicLibrary == null || _musicLibrary.IndexOfPath(path) == -1) return;
+            _userQueue.Add(path);
+        }
+
+        /// <summary>
+        /// Берёт следующий трек из ручной очереди, пропуская файлы, которых уже нет в библиотеке.
+        /// </summary>
+        private string? TakeFromUserQueue()
+        {
+            while (_userQueue.Count > 0)
+            {
+                string path = _userQueue[0];
+                _userQueue.RemoveAt(0);
+
+                if (_musicLibrary!.IndexOfPath(path) != -1) return path;
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Пути ближайших треков в том порядке, в котором они будут играть (без извлечения из мешка).
         /// </summary>
         /// <param name="limit">Сколько треков вернуть максимум.</param>
@@ -433,23 +459,29 @@ namespace SPleer
             var result = new List<string>();
             if (_musicLibrary == null || limit <= 0) return result;
 
+            // Сначала очередь, добавленная вручную
+            result.AddRange(_userQueue.Take(limit));
+            int left = limit - result.Count;
+            if (left <= 0) return result;
+
             var allTracks = _musicLibrary.GetAllTracks();
             if (allTracks.Count == 0) return result;
 
-            // Тот же порядок, что и в PlayNext
             List<string> orderPaths = _activeOrder ?? allTracks.Select(t => t.FilePath).ToList();
             if (orderPaths.Count == 0) return result;
 
             if (_currentMode == PlaybackMode.Shuffle)
             {
                 EnsureBag(orderPaths);
-                result.AddRange(_bag!.Take(limit));
+                // трек, уже стоящий в ручной очереди
+                result.AddRange(_bag!.Where(p => !_userQueue.Contains(p)).Take(left));
             }
             else
             {
                 int current = _currentTrackPath != null ? orderPaths.IndexOf(_currentTrackPath) : -1;
 
-                int count = Math.Min(limit, Math.Max(orderPaths.Count - 1, 1));
+                // текущий трек в хвост не включается (кроме случая, когда он один в списке)
+                int count = Math.Min(left, Math.Max(orderPaths.Count - 1, 1));
                 for (int k = 1; k <= count; k++)
                 {
                     result.Add(orderPaths[(current + k) % orderPaths.Count]);
@@ -472,6 +504,8 @@ namespace SPleer
 
             int index = _musicLibrary.IndexOfPath(upcoming[position]);
             if (index == -1) return;
+
+            if (position < _userQueue.Count) _userQueue.RemoveAt(position);
 
             PlayByIndex(index);
         }
@@ -507,29 +541,34 @@ namespace SPleer
             var allTracks = _musicLibrary.GetAllTracks();
             if (allTracks.Count == 0) return;
 
-            // Порядок для навигации: явный (сортировка/поиск/плейлист) или порядок библиотеки
+            // порядок для навигации: явный (сортировка/поиск/плейлист) или порядок библиотеки
             List<string> orderPaths = _activeOrder ?? allTracks.Select(t => t.FilePath).ToList();
             if (orderPaths.Count == 0) return;
 
             string? currentPath = _currentTrackIndex >= 0 ? allTracks[_currentTrackIndex].FilePath : null;
 
-            // Повтор трека
+            // повтор трека
             if (_isRepeatOne && currentPath != null && orderPaths.Contains(currentPath))
             {
                 PlayByIndex(_currentTrackIndex);
                 return;
             }
 
-            string nextPath;
-            if (_currentMode == PlaybackMode.Shuffle)
+            // сначала то, что поставили в очередь вручную
+            string? nextPath = TakeFromUserQueue();
+
+            if (nextPath == null)
             {
-                nextPath = TakeFromBag(orderPaths);
-            }
-            else
-            {
-                int currentOrderIndex = currentPath != null ? orderPaths.IndexOf(currentPath) : -1;
-                int nextOrderIndex = (currentOrderIndex + 1) % orderPaths.Count;
-                nextPath = orderPaths[nextOrderIndex];
+                if (_currentMode == PlaybackMode.Shuffle)
+                {
+                    nextPath = TakeFromBag(orderPaths);
+                }
+                else
+                {
+                    int currentOrderIndex = currentPath != null ? orderPaths.IndexOf(currentPath) : -1;
+                    int nextOrderIndex = (currentOrderIndex + 1) % orderPaths.Count;
+                    nextPath = orderPaths[nextOrderIndex];
+                }
             }
 
             int nextLibraryIndex = _musicLibrary.IndexOfPath(nextPath);
@@ -725,6 +764,11 @@ namespace SPleer
         /// <param name="newPath">Новый путь файла.</param>
         public void RenameCurrentTrackPath(string oldPath, string newPath)
         {
+            for (int i = 0; i < _userQueue.Count; i++)
+            {
+                if (_userQueue[i] == oldPath) _userQueue[i] = newPath;
+            }
+
             if (_played.Remove(oldPath)) _played.Add(newPath);
 
             if (_currentTrackPath == oldPath)

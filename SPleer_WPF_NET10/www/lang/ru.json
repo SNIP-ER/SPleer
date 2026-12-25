@@ -66,5 +66,7 @@
   "tooltip.unmute": "Включить звук",
   "tooltip.history": "Очередь и история",
   "tray.open": "Открыть",
-  "tray.exit": "Закрыть"
+  "tray.exit": "Закрыть",
+  "tooltip.addToQueue": "Добавить в очередь",
+  "tooltip.removeFromPlaylist": "Удалить из плейлиста"
 }

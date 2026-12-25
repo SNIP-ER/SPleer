@@ -66,5 +66,7 @@
   "tooltip.unmute": "Sound: On",
   "tooltip.history": "Turn and history",
   "tray.open": "Open",
-  "tray.exit": "Exit"
+  "tray.exit": "Exit",
+  "tooltip.addToQueue": "Add to queue",
+  "tooltip.removeFromPlaylist": "Remove from playlist"
 }

@@ -49,6 +49,7 @@ async function openPlaylist(id, name, count, coverPath, duration) {
             <div class='playlist__col sortable' data-sort='artist' onclick="sortByColumn('playlist', 'artist')">${t('artist')}<span class='sort-arrow'></span></div>
             <div class='playlist__col sortable' data-sort='album' onclick="sortByColumn('playlist', 'album')">${t('album')}<span class='sort-arrow'></span></div>
             <div></div>
+            <div></div>
             <div class='playlist__col sortable' data-sort='duration' onclick="sortByColumn('playlist', 'duration')"><img src="Image/time.svg"><span class='sort-arrow'></span></div>
         </div>
     `;
@@ -144,10 +145,13 @@ function renderPlaylistRows(tracks, playlistId) {
             </div>
             <div class='playlist--library__text playlist--library__col--artist marquee'>${escapeHtml(track.Artist)}</div>
             <div class='playlist--library__text playlist--library__col--album marquee'>${escapeHtml(track.Album) || '—'}</div>
+            <div class='cursor-pointer icon-btn playlist--library__queue-btn' data-i18n-tooltip="tooltip.addToQueue"><img src='Image/add-queue.svg'></div>
             <div class='cursor-pointer popup-item__check' onclick='event.stopPropagation(); removeFromPlaylist(${playlistId})'><img src='Image/check.svg'></div>
             <div class='playlist--library__text playlist--library__text--time'>${track.DurationFormatted}</div>
         `;
         row.addEventListener('click', () => playByPath(track.FilePath));
+        row.querySelector('.playlist--library__queue-btn')
+            .addEventListener('click', (e) => onQueueButtonClick(e, track.FilePath));
         body.appendChild(row);
     });
 

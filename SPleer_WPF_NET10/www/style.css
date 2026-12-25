@@ -827,6 +827,8 @@ input[type="checkbox"]:focus {
 }
 
 .library__text--time {
+    flex: 0 0 97.56px;
+    box-sizing: border-box;
     padding: 18px 24px 18.5px 26px;
     font-family: 'Geist', sans-serif;
     font-weight: 400;
@@ -972,7 +974,7 @@ input[type="checkbox"]:focus {
     display: grid;
     margin-left: 48px;
     margin-right: 48px;
-    grid-template-columns: 40px minmax(120px, 3fr) minmax(80px, 2fr) minmax(80px, 2fr) 32px 60px;
+    grid-template-columns: 40px minmax(120px, 3fr) minmax(80px, 2fr) minmax(80px, 2fr) 32px 32px 60px;
     grid-template-rows: 22px;
     column-gap: 24px;
     margin-bottom: 8px;
@@ -990,7 +992,7 @@ input[type="checkbox"]:focus {
 
 .playlist--library__row {
     display: grid;
-    grid-template-columns: 40px minmax(120px, 3fr) minmax(80px, 2fr) minmax(80px, 2fr) 32px 60px;
+    grid-template-columns: 40px minmax(120px, 3fr) minmax(80px, 2fr) minmax(80px, 2fr) 32px 32px 60px;
     grid-template-rows: 44px;
     column-gap: 24px;
     margin-bottom: 12px;
@@ -2188,6 +2190,14 @@ input[type="checkbox"]:focus {
     color: var(--accent-light);
 }
 
+.library__col--queue {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 40px;
+    height: 52.5px;
+}
+
 
 /* КНОПКИ ПЛЕЕРА (CONTROLS) */
 #player__controls {
@@ -2649,7 +2659,7 @@ input[type="checkbox"]:focus {
     }
     .playlist--library__row--header,
     .playlist--library__row {
-        grid-template-columns: 40px minmax(120px, 3fr) minmax(80px, 2fr) 32px 60px;
+        grid-template-columns: 40px minmax(120px, 3fr) minmax(80px, 2fr) 32px 32px 60px;
     }
 }
 
