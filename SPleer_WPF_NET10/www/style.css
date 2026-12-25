@@ -26,6 +26,9 @@
 
 	--accent: #004CCA;
 	--accent-light: #0062FF;
+    /* Визуализация */
+    --viz-edge: #0062FF;
+    --viz-center: #2FBF9F;
 
 	--border-default: rgba(255, 255, 255, 0.1);
 	--border-light: rgba(255, 255, 255, 0.2);
@@ -247,7 +250,7 @@ button:hover {
 }
 
 [role="button"]:focus,
-[role="button"]:focus-visible {
+input[type="checkbox"]:focus {
     outline: none;
 }
 
@@ -1456,6 +1459,11 @@ button:hover {
     box-shadow: 0 25px 50px -12px var(--shadow-medium), 0 0 64px var(--glow-blue);
 }
 
+/* Круглая обложка для стиля «Кольцо» */
+html[data-visualizer='ring'] #now-playing__cover {
+    border-radius: 50%;
+}
+
 #now-playing__cover-img {
     display: block;
     width: 350px;
@@ -1560,6 +1568,10 @@ button:hover {
     border-radius: 4px;
 }
 
+#player__cover:hover {
+    cursor: pointer;
+}
+
 #player__cover-img {
     display: block;
     width: 56px;
@@ -1572,7 +1584,6 @@ button:hover {
     object-fit: cover;
     border-radius: 25%;
     filter: brightness(0.6);
-    cursor: pointer;
 }
 
 #player__cover::after {
@@ -1659,6 +1670,18 @@ button:hover {
     backdrop-filter: blur(24px);
     box-shadow: 0 25px 50px -12px var(--shadow-medium);
     z-index: 9999;
+}
+
+#player__settings.u-hidden {
+    opacity: 0;
+    translate: 0 12px;
+}
+
+@starting-style {
+    #player__settings:not(.u-hidden) {
+        opacity: 0;
+        translate: 0 12px;
+    }
 }
 
 #player__settings--title {
@@ -1793,6 +1816,19 @@ button:hover {
     border: 1px solid var(--border-window);
     backdrop-filter: blur(24px);
     box-shadow: 0 25px 50px -12px var(--shadow-medium);
+    transition: opacity .18s, translate .18s, display .18s allow-discrete;
+}
+
+#player__add-popup.u-hidden {
+    opacity: 0;
+    translate: 0 8px;
+}
+
+@starting-style {
+    #player__add-popup:not(.u-hidden) {
+        opacity: 0;
+        translate: 0 8px;
+    }
 }
 
 #player__add-popup-title {
@@ -2010,6 +2046,19 @@ button:hover {
     border: 1px solid var(--border-window);
     backdrop-filter: blur(24px);
     box-shadow: 0 25px 50px -12px var(--shadow-medium);
+    transition: opacity .18s, translate .18s, display .18s allow-discrete;
+}
+
+#player__history-popup.u-hidden {
+    opacity: 0;
+    translate: 0 8px;
+}
+
+@starting-style {
+    #player__history-popup:not(.u-hidden) {
+        opacity: 0;
+        translate: 0 8px;
+    }
 }
 
 #turn-content__now--content {
@@ -2400,7 +2449,8 @@ button:hover {
 }
 
 #player__settings {
-    transition: top 0.15s, width 0.15s, height 0.15s;
+    transition: top 0.15s, width 0.15s, height 0.15s,
+                opacity .18s, translate .18s, display .18s allow-discrete;
 }
 
 #now-playing__cover-img,
@@ -2429,6 +2479,48 @@ button:hover {
 #player__info,
 .library__col--album {
     transition: opacity 0.15s, max-width 0.15s;
+}
+
+
+/* ПАРАЛЛАКС ОБЛОЖКИ */
+#now-playing__cover {
+    transform: perspective(900px)
+        rotateX(var(--tilt-x, 0deg))
+        rotateY(var(--tilt-y, 0deg));
+    transition: margin-left .15s, width .15s, height .15s, transform .2s ease-out, border-radius .3s;
+}
+
+#now-playing__cover-img {
+    scale: var(--zoom, 1);
+    translate: var(--shift-x, 0px) var(--shift-y, 0px);
+    transition: width .15s, height .15s, scale .2s ease-out, translate .2s ease-out;
+}
+
+#now-playing__cover::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%),
+        rgb(255 255 255 / .2), transparent 40%);
+    opacity: 0;
+    transition: opacity .2s;
+}
+
+#now-playing__cover.tilting::after {
+    opacity: 1;
+}
+
+
+/* ВИЗУАЛИЗАЦИЯ */
+#now-playing__visualizer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;            /* за обложкой и текстом */
+    opacity: 0.45;         /* приглушённость */
+    pointer-events: none;
 }
 
 
@@ -2585,5 +2677,13 @@ button:hover {
     }
     .playlist__header {
         padding: 20px 48px;
+    }
+}
+
+/* Если отключены анимации в Windows. */
+@media (prefers-reduced-motion: reduce) {
+    #player__add-popup,
+    #player__settings {
+        transition: none;
     }
 }

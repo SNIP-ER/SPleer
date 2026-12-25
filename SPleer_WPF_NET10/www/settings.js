@@ -30,6 +30,9 @@ async function applySettingsOnStartup(savedSettings) {
 
     const lang = languageCodes[savedSettings.language] || window.__cachedLang || 'en';
     await loadLanguage(lang);
+
+    document.documentElement.dataset.parallax = String(savedSettings.parallax ?? true);
+    document.documentElement.dataset.visualizer = savedSettings.visualization || 'threads';
 }
 
 /**
@@ -191,6 +194,12 @@ async function updateSetting(key, value) {
     }
     if (key === 'normalization') {
         await bridge.SetNormalizationEnabled(value === true || value === 'true');
+    }
+    if (key === 'parallaxCover') {
+        document.documentElement.dataset.parallax = String(value);
+    }
+    if (key === 'visualization') {
+        document.documentElement.dataset.visualizer = value;
     }
 }
 

@@ -11,6 +11,9 @@ namespace SPleer
         // Максимальное колчиество треков в истории
         private const int HistoryLimit = 200;
 
+        // Спектр для визуализации
+        private readonly SpectrumAnalyzer _spectrum = new();
+
         // Устройство вывода
         private IWavePlayer? outputDevice;
         // Читатель аудиофайла
@@ -53,6 +56,8 @@ namespace SPleer
         // Длительность трека в секундах
         public double TotalDuration => audioFile?.TotalTime.TotalSeconds ?? 0;
         public WaveStream? AudioFile => audioFile;
+        // Уровни частотных полос; на паузе нули
+        public float[] GetSpectrum() => IsPlaying ? _spectrum.GetBands() : new float[SpectrumAnalyzer.BandCount];
 
         /// <summary>Трек доиграл до конца сам (не остановлен вручную).</summary>
         public event Action? TrackEnded;
@@ -117,7 +122,8 @@ namespace SPleer
                 ISampleProvider source = audioFile.ToSampleProvider();
                 gainProvider = new VolumeSampleProvider(source) { Volume = _normalizedVolume };
                 var limiter = new LimiterSampleProvider(gainProvider);
-                volumeProvider = new VolumeSampleProvider(limiter) { Volume = _userVolume };
+                var spectrum = new SpectrumSampleProvider(limiter, _spectrum);
+                volumeProvider = new VolumeSampleProvider(spectrum) { Volume = _userVolume };
 
                 outputDevice = CreateOutputDevice(volumeProvider);
                 outputDevice.PlaybackStopped += OnPlaybackStopped;

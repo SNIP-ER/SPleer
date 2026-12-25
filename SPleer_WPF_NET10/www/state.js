@@ -35,6 +35,14 @@ const settingsSchema = [
         { value: 'Light', labelKey: 'settings.theme.light' }
     ], default: 'Dark' },
 
+    { key: 'visualization', labelKey: 'settings.visualization', type: 'select', options: [
+        { value: 'threads', labelKey: 'settings.visualization.styleThreads' },
+        { value: 'bars', labelKey: 'settings.visualization.styleBars' },
+        { value: 'wave', labelKey: 'settings.visualization.styleWave' },
+        { value: 'ring', labelKey: 'settings.visualization.styleRing' },
+        { value: 'off', labelKey: 'settings.visualization.styleOff' },
+    ], default: 'Threads' },
+
     { key: 'scale', labelKey: 'settings.scale', type: 'select', options: [
         { value: '70', labelKey: '70%' },
         { value: '80', labelKey: '80%' },
@@ -53,6 +61,8 @@ const settingsSchema = [
         { value: '120', labelKey: '120%' },
         { value: '130', labelKey: '130%' },
     ], default: 'none' },
+
+    { key: 'parallaxCover', labelKey: 'settings.parallaxCover', type: 'toggle', default: true },
 
     { key: 'close_btn', labelKey: 'settings.closeButton', type: 'select', options: [
         { value: 'Close', labelKey: 'settings.closeButton.close' },

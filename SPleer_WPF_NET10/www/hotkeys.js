@@ -31,6 +31,7 @@ async function togglePlayPause() {
  * @param {int} delta - На сколько изменить.
  */
 function changeVolumeBy(delta) {
+    stopVolumeAnimation();
     const slider = document.getElementById('player__volume-slider');
     slider.value = Math.min(100, Math.max(0, parseFloat(slider.value) + delta));
     changeVolume(slider.value);

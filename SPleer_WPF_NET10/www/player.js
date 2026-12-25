@@ -1,5 +1,8 @@
 const tooltipEl = document.getElementById('tooltip');
+const VOLUME_ANIMATION_MS = 100;
 
+let volumeFrame = null;
+let volumeTarget = 0;
 let tooltipTarget = null;
 let tooltipTimer = null;
 let volumeSaveDebounceTimer = null;
@@ -230,25 +233,62 @@ function toggleRepeat() {
  * Кнопка выключить и включить звук.
  */
 function toggleVolume() {
-    const volume = document.getElementById('player__volume-icon');
-    const volumeNot = document.getElementById('player__volumeNot-icon');
     const slider = document.getElementById('player__volume-slider');
-    const currentVolume = parseFloat(slider.value);
+    const current = volumeFrame !== null ? volumeTarget : parseFloat(slider.value);
 
-    if (currentVolume > 0) {
-        volume.classList.add('u-hidden');
-        volumeNot.classList.remove('u-hidden');
-        savedVolume = currentVolume;
-        slider.value = 0;
+    if (current > 0) {
+        savedVolume = current;
+        animateVolume(0);
+    } else {
+        animateVolume(savedVolume);
     }
-    else {
-        volume.classList.remove('u-hidden');
-        volumeNot.classList.add('u-hidden');
-        slider.value = savedVolume;;
-    }
-
-    changeVolume(slider.value);
 }
+
+/**
+ * Плавно меняет громкость до указанного значения.
+ * @param {number} to - Целевая громкость (0–100).
+ */
+function animateVolume(to) {
+    stopVolumeAnimation();
+
+    const slider = document.getElementById('player__volume-slider');
+    const from = parseFloat(slider.value);
+    const start = performance.now();
+    volumeTarget = to;
+
+    const step = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / VOLUME_ANIMATION_MS));
+        const eased = 1 - (1 - t) ** 3; // быстрый старт, мягкий конец
+
+        slider.value = from + (to - from) * eased;
+        volumeFrame = t < 1 ? requestAnimationFrame(step) : null;
+        changeVolume(slider.value);
+    };
+
+    volumeFrame = requestAnimationFrame(step);
+}
+
+/**
+ * Остановка анимации изменения громкости.
+ */
+function stopVolumeAnimation() {
+    cancelAnimationFrame(volumeFrame);
+    volumeFrame = null;
+}
+
+/**
+ * Показывает значок громкости или выключенного звука.
+ * @param {number|string} value - Громкость (0–100).
+ */
+function updateVolumeIcon(value) {
+    const muted = Number(value) <= 0;
+    document.getElementById('player__volume-icon').classList.toggle('u-hidden', muted);
+    document.getElementById('player__volumeNot-icon').classList.toggle('u-hidden', !muted);
+}
+
+// Пользователь взялся за ползунок: анимация не должна ему мешать
+document.getElementById('player__volume-slider')
+    .addEventListener('pointerdown', stopVolumeAnimation);
 
 /**
  * Изменяет громкость.
@@ -260,6 +300,7 @@ function changeVolume(value) {
 
     bridge.SetVolume(volume);
     slider.style.setProperty('--volume', `${value}%`);
+    updateVolumeIcon(volumeFrame !== null ? volumeTarget : value);
 
     clearTimeout(volumeSaveDebounceTimer);
     volumeSaveDebounceTimer = setTimeout(async () => {

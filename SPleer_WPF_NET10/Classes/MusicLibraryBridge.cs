@@ -247,6 +247,15 @@ namespace SPleer
         public int GetPlayerState() => _audioPlayer.IsPlaying ? 1 : 0;
 
         /// <summary>
+        /// Уровни частотных полос играющего трека для визуализации.
+        /// </summary>
+        /// <returns>
+        /// JSON-массив из 48 чисел от 0.0 до 1.0, от низких частот к высоким.
+        /// На паузе все нули.
+        /// </returns>
+        public string GetSpectrumJson() => JsonSerializer.Serialize(_audioPlayer.GetSpectrum());
+
+        /// <summary>
         /// Воспроизвести трек по индексу.
         /// </summary>
         /// <param name="index">Индекс трека, целое число.</param>
