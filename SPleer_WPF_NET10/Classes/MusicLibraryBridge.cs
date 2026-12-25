@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using System.IO;
-using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -73,7 +72,6 @@ namespace SPleer
 
 
         // --- УПРАВЛЕНИЕ ОКНОМ ---
-
         /// <summary>
         /// Перетаскивание окна.
         /// </summary>
@@ -603,6 +601,11 @@ namespace SPleer
                 {
                     if (_window is MainWindow main) main.SetCloseAction(value);
                 }));
+            }
+
+            if (key == "theme")
+            {
+                OnUi(() => (_window as MainWindow)?.ApplyThemeBackground(value));
             }
         }
 

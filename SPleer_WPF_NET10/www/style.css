@@ -1453,15 +1453,11 @@ input[type="checkbox"]:focus {
     width: 350px;
     height: 350px;
     margin-left: 65px;
+    flex-shrink: 0;
     overflow: hidden;
     background-color: var(--border-light);
     border-radius: 8px;
     box-shadow: 0 25px 50px -12px var(--shadow-medium), 0 0 64px var(--glow-blue);
-}
-
-/* Круглая обложка для стиля «Кольцо» */
-html[data-visualizer='ring'] #now-playing__cover {
-    border-radius: 50%;
 }
 
 #now-playing__cover-img {
@@ -2034,13 +2030,13 @@ html[data-visualizer='ring'] #now-playing__cover {
 #player__history-popup {
     display: flex;
     flex-direction: column;
-    position: absolute;
+    position: fixed;
     overflow: hidden;
-    bottom: 100%;
-    right: -820px;
+    bottom: calc(100% - 8px);
+    right: 100px;
     width: 290px;
     height: 500px;
-    max-height: 500px;
+    max-height: min(500px, calc(100vh - 170px));
     background-color: var(--bg-window);
     border-radius: 12px;
     border: 1px solid var(--border-window);
@@ -2553,7 +2549,7 @@ html[data-visualizer='ring'] #now-playing__cover {
 
 @media (max-width: 1025px) {
     #player__settings {
-        width: 310px;
+        width: 342px;
     }
     #now-playing__info {
         width: 326px;
@@ -2596,6 +2592,9 @@ html[data-visualizer='ring'] #now-playing__cover {
     #player__playlist {
         margin-left: 8px;
     }
+    #player__history-popup {
+        right: 50px;
+    }
 }
 
 @media (max-width: 745px) {
@@ -2617,6 +2616,7 @@ html[data-visualizer='ring'] #now-playing__cover {
     }
     #now-playing__info {
         width: 276px;
+        margin-left: 20px;
         padding-left: 0;
     }
     #now-playing__cover {
@@ -2686,4 +2686,10 @@ html[data-visualizer='ring'] #now-playing__cover {
     #player__settings {
         transition: none;
     }
+}
+
+/* Круглая обложка для стиля «Кольцо» */
+html[data-visualizer='ring'] #now-playing__cover {
+    border-radius: 50%;
+    margin-left: 50px;
 }

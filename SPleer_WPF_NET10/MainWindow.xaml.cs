@@ -1,6 +1,8 @@
 ﻿using Microsoft.Web.WebView2.Core;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 
 namespace SPleer
 {
@@ -33,10 +35,22 @@ namespace SPleer
         public MainWindow()
         {
             InitializeComponent();
+            ApplyThemeBackground(new SettingsManager().Get("theme"));
+
             this.StateChanged += MainWindow_StateChanged;
             this.Loaded += MainWindow_Loaded;
 
             Application.Current.SessionEnding += (_, _) => _reallyExit = true;
+        }
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            // Только теперь у окна есть дескриптор
+            ApplyThemeBackground(new SettingsManager().Get("theme"));
         }
 
         private void MainWindow_StateChanged(object? sender, EventArgs e)
@@ -254,6 +268,31 @@ namespace SPleer
             {
                 MinWidth = size.W;
                 MinHeight = size.H;
+            }
+        }
+
+        /// <summary>
+        /// Красит окно и пустой WebView2 в цвет темы, чтобы при изменении размера не было чёрных полос.
+        /// </summary>
+        /// <param name="theme">"Light" или "Dark" (по умолчанию).</param>
+        public void ApplyThemeBackground(string? theme)
+        {
+            // Те же цвета, что и --bg-app в style.css
+            var (r, g, b) = string.Equals(theme, "Light", StringComparison.OrdinalIgnoreCase)
+                ? ((byte)0xF5, (byte)0xF8, (byte)0xFF)
+                : ((byte)0x05, (byte)0x14, (byte)0x24);
+
+            Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
+            webView21.DefaultBackgroundColor = System.Drawing.Color.FromArgb(r, g, b);
+
+            if (PresentationSource.FromVisual(this) is HwndSource source && source.CompositionTarget != null)
+            {
+                // фон самого окна Windows под WPF
+                source.CompositionTarget.BackgroundColor = System.Windows.Media.Color.FromRgb(r, g, b);
+
+                // тёмная или светлая системная рамка (атрибут 20: тёмный режим окна)
+                int dark = string.Equals(theme, "Light", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+                DwmSetWindowAttribute(source.Handle, 20, ref dark, sizeof(int));
             }
         }
     }
