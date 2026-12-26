@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Windows.Forms;
 
 public class MusicLibrary
 {
@@ -9,9 +10,8 @@ public class MusicLibrary
     private readonly ConcurrentQueue<(string Old, string New)> _pendingRenames = new();
     private int _scanVersion;
     private volatile bool _isScanning;
-    private string? _watchedFolder;
-    private string _musicFolderPath;
-    private FileSystemWatcher? _watcher;
+    private volatile IReadOnlyList<string> _folders;
+    private readonly Dictionary<string, FileSystemWatcher> _watchers = new(StringComparer.OrdinalIgnoreCase);
     private static readonly string[] SupportedExtensions =
         { ".mp3", ".wav", ".m4a", ".wma", ".ogg", ".flac", ".aiff", ".aif", ".opus" };
 
@@ -29,14 +29,29 @@ public class MusicLibrary
     public event Action<string, string>? TrackRenamed;
 
     /// <summary>
+    /// 
+    /// </summary>
+    public IReadOnlyList<string> Folders => _folders;
+
+    /// <summary>
     /// Создаёт экземпляр класса <see cref="MusicLibrary"/>.
     /// </summary>
-    /// <param name="customFolderPath">Пользовательский путь к папке с музыкой,
-    /// или null для пути по умолчанию.</param>
-    public MusicLibrary(string? customFolderPath = null)
+    /// <param name="folders"></param>
+    public MusicLibrary(IEnumerable<string> folders)
     {
-        _musicFolderPath = Path.GetFullPath(customFolderPath ?? AppPaths.DefaultMusicFolder);
+        _folders = folders
+            .Select(NormalizeFolder)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
+
+    /// <summary>
+    /// 
+    /// </summary>
+    /// <param name="path"></param>
+    /// <returns></returns>
+    private static string NormalizeFolder(string path) =>
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 
     /// <summary>
     /// Сканирует папку в фоне. По завершении вызывает LibraryChanged.
@@ -45,12 +60,12 @@ public class MusicLibrary
     public Task StartScanAsync()
     {
         int version;
-        string folder;
+        IReadOnlyList<string> folders;
         lock (_scanLock)
         {
             version = ++_scanVersion;
             _isScanning = true;
-            folder = _musicFolderPath;
+            folders = _folders;
         }
 
         return Task.Run(() =>
@@ -58,7 +73,7 @@ public class MusicLibrary
             List<Track>? result = null;
             try
             {
-                result = ScanFolder(folder, version);
+                result = ScanFolders(folders, version);
             }
             catch (Exception ex)
             {
@@ -73,7 +88,7 @@ public class MusicLibrary
                 if (result != null)
                 {
                     _tracks = result;
-                    StartWatching(folder);
+                    UpdateWatchers(folders);
                 }
                 _isScanning = false;
             }
@@ -88,46 +103,108 @@ public class MusicLibrary
     }
 
     /// <summary>
-    /// Меняет папку с музыкой на новую, пересканирует её и перезапускает отслеживание изменений.
+    /// Добавление папки с музыкой.
     /// </summary>
-    /// <param name="newPath">Новый путь к папке с музыкой.</param>
-    public void SetMusicFolder(string newPath)
+    /// <param name="path">Путь папки.</param>
+    /// <returns>true - успешно, иначе false.</returns>
+    public bool AddFolder(string path)
     {
+        string folder = NormalizeFolder(path);
         lock (_scanLock)
         {
-            _watcher?.Dispose();
-            _watcher = null;
-            _watchedFolder = null;
-            _musicFolderPath = Path.GetFullPath(newPath);
+            if (_folders.Contains(folder, StringComparer.OrdinalIgnoreCase)) return false;
+            _folders = _folders.Append(folder).ToList();
         }
-        // не блокирует вызывающий поток
         _ = StartScanAsync();
+        return true;
     }
 
     /// <summary>
-    /// Запускает отслеживание изменений в папке с музыкой
-    /// (добавление/удаление/переименование mp3-файлов).
+    /// Удаленеи папки с музыкой.
     /// </summary>
-    /// <param name="folder">Папка с музыкой.</param>
-    private void StartWatching(string folder)
+    /// <param name="path">Путь папки.</param>
+    /// <returns>true - успешно, иначе false.</returns>
+    public bool RemoveFolder(string path)
     {
-        if (_watcher != null && _watchedFolder == folder) return;
+        lock (_scanLock)
+        {
+            var rest = _folders
+                .Where(f => !string.Equals(f, path, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (rest.Count == _folders.Count) return false;
+            _folders = rest;
+        }
+        _ = StartScanAsync();
+        return true;
+    }
 
-        _watcher?.Dispose();
-        _watchedFolder = folder;
-        _watcher = new FileSystemWatcher(folder)
+    /// <summary>
+    /// 
+    /// </summary>
+    /// <param name="folders"></param>
+    private void UpdateWatchers(IReadOnlyList<string> folders)
+    {
+        // убираем лишние и недоступные
+        foreach (var folder in _watchers.Keys.ToList())
         {
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite,
-            EnableRaisingEvents = true
-        };
-        foreach (var ext in SupportedExtensions)
-        {
-            _watcher.Filters.Add($"*{ext}");
+            if (folders.Contains(folder, StringComparer.OrdinalIgnoreCase) && Directory.Exists(folder)) continue;
+
+            _watchers[folder].Dispose();
+            _watchers.Remove(folder);
         }
 
-        _watcher.Created += OnFolderChanged;
-        _watcher.Deleted += OnFolderChanged;
-        _watcher.Renamed += OnFileRenamed;
+        foreach (var folder in folders)
+        {
+            if (_watchers.ContainsKey(folder) || !Directory.Exists(folder)) continue;
+
+            try
+            {
+                var watcher = new FileSystemWatcher(folder)
+                {
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite
+                };
+                foreach (var ext in SupportedExtensions)
+                {
+                    watcher.Filters.Add($"*{ext}");
+                }
+
+                watcher.Created += OnFolderChanged;
+                watcher.Deleted += OnFolderChanged;
+                watcher.Renamed += OnFileRenamed;
+                watcher.EnableRaisingEvents = true;
+
+                _watchers[folder] = watcher;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Не удалось отслеживать {folder}: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// 
+    /// </summary>
+    /// <param name="folders"></param>
+    /// <param name="version"></param>
+    /// <returns></returns>
+    private List<Track>? ScanFolders(IReadOnlyList<string> folders, int version)
+    {
+        var result = new List<Track>();
+
+        foreach (string folder in folders)
+        {
+            try
+            {
+                if (!ScanFolder(folder, version, result)) return null;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Пропущена папка {folder}: {ex.Message}");
+            }
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -157,13 +234,13 @@ public class MusicLibrary
     /// Номер версии скана, присвоенный при запуске. Если во время работы счётчик
     /// <c>_scanVersion</c> изменился (то есть стартовал более новый скан), метод прекращает работу.
     /// </param>
-    private List<Track>? ScanFolder(string folder, int version)
+    /// <param name="result"></param>
+    /// <returns>true - успешно, иначе false.</returns>
+    private bool ScanFolder(string folder, int version, List<Track> result)
     {
-        var result = new List<Track>();
-
         if (!Directory.Exists(folder))
         {
-            Directory.CreateDirectory(folder);
+            if (!Directory.Exists(folder)) return true;
         }
 
         string[] files = Directory.GetFiles(folder, ".")
@@ -173,7 +250,7 @@ public class MusicLibrary
         foreach (string file in files)
         {
             // Запущен более новый скан, выходим раньше
-            if (version != Volatile.Read(ref _scanVersion)) return null;
+            if (version != Volatile.Read(ref _scanVersion)) return false;
 
             try
             {
@@ -245,7 +322,8 @@ public class MusicLibrary
                 }
 
                 result.Add(new Track(file, coverPath, title, artist, album,
-                    tagFile.Properties.Duration, lyrics));
+                    tagFile.Properties.Duration, lyrics)
+                { Folder = folder });
             }
             catch (Exception ex)
             {
@@ -253,7 +331,7 @@ public class MusicLibrary
             }
         }
 
-        return result;
+        return true;
     }
 
     /// <summary>

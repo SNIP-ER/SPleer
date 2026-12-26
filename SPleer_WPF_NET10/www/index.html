@@ -37,6 +37,18 @@
                 <div class='nav-title' data-i18n="nav.playlists">Playlists</div>
             </div>
         </div>
+
+        <div id='folders'>
+            <div id='folders-header'>
+                <div class='folders-text' id='folders-title'>
+                    <span id='folders-title__text' data-i18n="folders.title">Folders</span>
+                    <div id='folders-title__icon'></div>
+                </div>
+                <div class='icon-btn cursor-pointer' id='folders-add' data-i18n-tooltip="tooltip.addFolder" role="button" tabindex="0" onclick="addFolder()"><img src="Image/plus.svg"></div>
+            </div>
+            <hr id='folders-title__line'>
+            <div class='scrollbar-thin' id='folders-folders'></div>
+        </div>
     </div>
 
     <div id='main'>
@@ -203,6 +215,7 @@
     <script src="player.js"></script>
     <script src="library.js"></script>
     <script src="playlists.js"></script>
+    <script src="folders.js"></script>
     <script src="settings.js"></script>
     <script src="queue.js"></script>
     <script src="window-ui.js"></script>

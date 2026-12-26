@@ -2,6 +2,7 @@
   "library.loading": "Loading...",
   "nav.library": "Library",
   "nav.playlists": "Playlists",
+  "folders.title": "Your folders",
   "title": "TITLE",
   "artist": "ARTIST",
   "album": "ALBUM",
@@ -41,8 +42,6 @@
   "settings.closeButton": "Close button",
   "settings.closeButton.close": "Exit",
   "settings.closeButton.tray": "Minimize to tray",
-  "settings.folderMusics": "Folder musics",
-  "settings.folderMusics.text": "Select",
   "settings.volumeNormalization": "Volume normalization",
   "settings.clearCover": "Clear cover cache",
   "settings.clearCover.text": "Clear",
@@ -68,5 +67,7 @@
   "tray.open": "Open",
   "tray.exit": "Exit",
   "tooltip.addToQueue": "Add to queue",
-  "tooltip.removeFromPlaylist": "Remove from playlist"
+  "tooltip.removeFromPlaylist": "Remove from playlist",
+  "tooltip.addFolder": "Add folder",
+  "tooltip.removeFolder": "Remove folder"
 }

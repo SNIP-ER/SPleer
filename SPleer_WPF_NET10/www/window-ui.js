@@ -13,23 +13,32 @@ function afterPaint(fn) {
  * @async
  */
 async function toggleControl(value) {
-    const lib = document.getElementById('nav_library');
-    const pl = document.getElementById('nav_playlists');
     const cover = document.getElementById('player__cover');
 
     if (value === 0) {
-        lib.classList.add('control_blue');
-        pl.classList.remove('control_blue');
+        currentFolder = null;
+        highlightNav('nav_library');
         cover.classList.remove('open');
         afterPaint(() => toggleTab(0));
     } else if (value === 1) {
-        lib.classList.remove('control_blue');
-        pl.classList.add('control_blue');
+        highlightNav('nav_playlists');
         cover.classList.remove('open');
         afterPaint(() => toggleTab(1));
     } else if (value === 2) {
         toggleTab(2);
     }
+}
+
+/**
+ * 
+ * @param {*} item 
+ */
+function highlightNav(item) {
+    const active = typeof item === 'string' ? document.getElementById(item) : item;
+
+    document.querySelectorAll('#sidebar .menu-item').forEach(el => {
+        el.classList.toggle('control_blue', el === active);
+    });
 }
 
 /**

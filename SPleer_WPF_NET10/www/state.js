@@ -69,8 +69,6 @@ const settingsSchema = [
         { value: 'Tray', labelKey: 'settings.closeButton.tray' }
     ], default: 'Close' },
 
-    { key: 'musicFolder', labelKey: 'settings.folderMusics', type: 'folder', buttonLabelKey: 'settings.folderMusics.text', default: null },
-
     { key: 'playbackMode', labelKey: 'settings.playbackMode', type: 'select', options: [
         { value: 'Loud', labelKey: 'settings.playbackMode.loud' },
         { value: 'Normal', labelKey: 'settings.playbackMode.normal' },
@@ -114,6 +112,7 @@ let lastTrackIndex = -1;
 let currentPlayingPath = -1;
 let currentPlaylistId = null;
 let currentPlaylistData = null;
+let currentFolder = null;
 let isMaximized = false;
 let savedVolume = 40;
 let cachedPopupPlaylists = [];
@@ -317,14 +316,16 @@ function renderLibraryRows(tracks) {
         return;
     }
 
+    const libraryIndex = new Map((cachedTracks ?? []).map((t, i) => [t.FilePath, i]));
     tracks.forEach((track, index) => {
+        const id = libraryIndex.get(track.FilePath);
         const row = document.createElement('div');
         const coverSrc = getTrackCoverSrc(track);
 
         row.className = 'library__row';
-        row.id = `track-row-${index}`;
+        row.id = `track-row-${id}`;
         row.innerHTML = `
-            <div class='library__text library__text--cell library__col--number' id='track-number-${index}'>
+            <div class='library__text library__text--cell library__col--number' id='track-number-${id}'>
                 <span class='library__number'>${index + 1}</span>
                 <img class='library__play-icon' src='Image/play.svg'>
             </div>
@@ -342,11 +343,12 @@ function renderLibraryRows(tracks) {
         container.appendChild(row);
     });
 
-    if (tracks.length === 0) {
+    if (!cachedTracks?.length) {
         document.getElementById('player__cover-img').classList.add('u-hidden');
         document.getElementById('player__cover').classList.add('u-hidden');
     }
 
+    addTrackHighlight(lastTrackIndex);
     activateMarquees(document.getElementById('library__body'));
 }
 

@@ -26,6 +26,7 @@
 
 	--accent: #004CCA;
 	--accent-light: #0062FF;
+    --accent-faded: rgba(0, 98, 255, 0.45);
     /* Визуализация */
     --viz-edge: #0062FF;
     --viz-center: #2FBF9F;
@@ -494,14 +495,35 @@ input[type="checkbox"]:focus {
     opacity: 70%;
 }
 
+#folders {
+    margin-top: 60px;
+}
+
+#folders-title {
+    padding-left: 10px;
+    color: var(--accent-faded);
+}
+
+#folders-title__line {
+    margin: 18px 0;
+    border: none;
+    border-top: 2px solid var(--accent-faded);
+}
+
+.folders-text {
+    font-family: 'Geist', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    line-height: 24px;
+}
+
 .menu-item {
     position: relative;
     display: flex;
     align-items: center;
-    width: 100%;
     min-height: 40px;
     height: auto;
-    gap: 16px;
+    gap: 8px;
     padding-left: 20px;
     color: var(--text-secondary);
     transition: color 0.1s;
@@ -585,6 +607,104 @@ input[type="checkbox"]:focus {
 
 .nav-icon--playlist {
     -webkit-mask-image: url('Image/playlist.svg');
+}
+
+
+/* ПАПКИ (FOLDERS) */
+#folders {
+    margin-top: 60px;
+}
+
+#folders-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-right: 10px;
+}
+
+#folders-title {
+    padding-left: 10px;
+    color: var(--accent-faded);
+}
+
+#folders-title__line {
+    margin: 18px 0;
+    border: none;
+    border-top: 2px solid var(--accent-faded);
+}
+
+#folders-title__icon {
+    display: none;
+    width: 20px;
+    height: 20px;
+    background-color: var(--accent-faded);
+    -webkit-mask: url('Image/folder.svg') center / contain no-repeat;
+}
+
+.folders-text {
+    font-family: 'Geist', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    line-height: 24px;
+}
+
+#folders-add {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 24px;
+    height: 24px;
+}
+
+#folders-add img {
+    width: 14px;
+    height: 14px;
+}
+
+#folders-folders {
+    max-height: calc(100vh - 420px);
+    overflow-y: auto;
+}
+
+.folder-item {
+    padding-right: 10px;
+}
+
+.folder-item .nav-icon {
+    flex-shrink: 0;
+}
+
+.nav-icon--folder {
+    -webkit-mask-image: url('Image/folder.svg');
+}
+
+.folder-item__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.folder-item__remove {
+    display: flex;
+    flex-shrink: 0;
+    visibility: hidden;
+}
+
+.folder-item__remove img {
+    width: 12px;
+    height: 12px;
+}
+
+.folder-item:hover .folder-item__remove,
+.folder-item:focus-within .folder-item__remove {
+    visibility: visible;
+}
+
+.folder-item--missing .nav-icon,
+.folder-item--missing .nav-title {
+    opacity: 0.4;
 }
 
 
@@ -2581,6 +2701,7 @@ input[type="checkbox"]:focus {
 @media (max-width: 900px) {
     #sidebar {
         width: 48px;
+        padding-right: 2px;
     }
     #sidebar .nav-title {
         opacity: 0;
@@ -2604,6 +2725,36 @@ input[type="checkbox"]:focus {
     }
     #player__history-popup {
         right: 50px;
+    }
+    #folders-title__text {
+        display: none;
+    }
+    #folders-title__icon {
+        display: block;
+    }
+    #folders-title {
+        padding-left: 2px;
+    }
+    #folders-header {
+        padding-right: 0;
+    }
+    #folders-add {
+        width: 18px;
+        height: 18px;
+    }
+    .folder-item .nav-icon {
+        display: none;
+    }
+    #sidebar .folder-item__name {
+        opacity: 1;
+        max-width: 100%;
+    }
+    .folder-item {
+        padding-left: 0;
+        padding-right: 0;
+    }
+    .menu-item {
+        gap: 4px;
     }
 }
 

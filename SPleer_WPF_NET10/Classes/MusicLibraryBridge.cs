@@ -52,6 +52,7 @@ namespace SPleer
 
             _library.LibraryChanged += () =>
             {
+                _audioPlayer.SyncCurrentTrackIndex();
                 _ = _loudness.AnalyzeLibraryAsync(_library.GetAllTracks().Select(t => t.FilePath).ToList());
 
                 CallJs("onLibraryChanged()");
@@ -648,13 +649,40 @@ namespace SPleer
         }
 
         /// <summary>
-        /// Устанавливает новую папку с музыкой: сохраняет в настройках и применяет к библиотеке.
+        /// Получение путей папок с музыкой из JSON.
         /// </summary>
-        /// <param name="path">Путь к папке.</param>
-        public bool SetMusicFolderPath(string path) => Safe(() =>
+        /// <returns>Строка с путями.</returns>
+        public string GetFoldersJson() =>
+            Safe(() => JsonSerializer.Serialize(_library.Folders.Select(path => new
+            {
+                Path = path,
+                Name = Path.GetFileName(path) is { Length: > 0 } name ? name : path,
+                Available = Directory.Exists(path)
+            })), "[]");
+
+        /// <summary>
+        /// Добавление папки с музыкой.
+        /// </summary>
+        /// <param name="path">Путь к папке с музыкой.</param>
+        /// <returns>true - удачно, иначе false.</returns>
+        public bool AddMusicFolder(string path) => Safe(() =>
         {
-            _settingsManager.Set("musicFolder", path);
-            _library.SetMusicFolder(path);
+            if (!_library.AddFolder(path)) return false;
+
+            _settingsManager.SetMusicFolders(_library.Folders);
+            return true;
+        }, false);
+
+        /// <summary>
+        /// Удаление папки с музыкой.
+        /// </summary>
+        /// <param name="path">Путь к папке с музыкой.</param>
+        /// <returns>true - удачно, иначе false.</returns>
+        public bool RemoveMusicFolder(string path) => Safe(() =>
+        {
+            if (!_library.RemoveFolder(path)) return false;
+
+            _settingsManager.SetMusicFolders(_library.Folders);
             return true;
         }, false);
 

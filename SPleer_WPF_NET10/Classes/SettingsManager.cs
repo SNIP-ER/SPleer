@@ -62,4 +62,28 @@ public class SettingsManager
     /// </summary>
     /// <returns>Набор настроек вида "ключ": "значение" только для чтения.</returns>
     public IReadOnlyDictionary<string, string> GetAll() => _settings;
+
+    /// <summary>
+    /// Получение папок с музыкой.
+    /// </summary>
+    /// <returns>Список с папками.</returns>
+    public List<string> GetMusicFolders()
+    {
+        var json = Get("musicFolders");
+        if (json != null)
+        {
+            try { return System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? new(); }
+            catch (System.Text.Json.JsonException) { }
+        }
+
+        // перенос старой настройки или папка по умолчанию
+        return new List<string> { Get("musicFolder") ?? AppPaths.DefaultMusicFolder };
+    }
+
+    /// <summary>
+    /// Установка папок с музыкой.
+    /// </summary>
+    /// <param name="folders">Папки с музыкой.</param>
+    public void SetMusicFolders(IReadOnlyList<string> folders) =>
+        Set("musicFolders", System.Text.Json.JsonSerializer.Serialize(folders));
 }

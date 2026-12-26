@@ -2,6 +2,7 @@
   "library.loading": "Загрузка...",
   "nav.library": "Библиотека",
   "nav.playlists": "Плейлисты",
+  "folders.title": "Ваши папки",
   "title": "НАЗВАНИЕ",
   "artist": "ИСПОЛНИТЕЛЬ",
   "album": "АЛЬБОМ",
@@ -41,8 +42,6 @@
   "settings.closeButton": "Кнопка закрыть",
   "settings.closeButton.close": "Завершить работу",
   "settings.closeButton.tray": "Свернуть в трей",
-  "settings.folderMusics": "Папка с музыкой",
-  "settings.folderMusics.text": "Выбрать",
   "settings.volumeNormalization": "Нормализация звука",
   "settings.clearCover": "Очистить кэш обложек",
   "settings.clearCover.text": "Очистить",
@@ -68,5 +67,7 @@
   "tray.open": "Открыть",
   "tray.exit": "Закрыть",
   "tooltip.addToQueue": "Добавить в очередь",
-  "tooltip.removeFromPlaylist": "Удалить из плейлиста"
+  "tooltip.removeFromPlaylist": "Удалить из плейлиста",
+  "tooltip.addFolder": "Добавить папку",
+  "tooltip.removeFolder": "Убрать папку"
 }

@@ -57,6 +57,7 @@ async function initLibrary() {
         beginLoading();
     }
     
+    await loadFolders();
     await loadTracks();
     showPlayButton();
     toggleControl(0);
@@ -76,7 +77,8 @@ async function initLibrary() {
 }
 
 /**
- * Общий пайплайн: получить треки → отфильтровать по поиску → отсортировать → применить порядок → отрисовать.
+ * Общий пайплайн: получить треки → отфильтровать по поиску →
+ * отсортировать → применить порядок → отрисовать.
  * @param {'library'|'playlist'} context - Какое представление сортируется.
  * @async
  */
@@ -86,14 +88,18 @@ async function refreshView(context) {
 
     let key = null;
     if (context === 'library') {
-        key = `${tracksVersion}|${globalSearchQuery}|${config.column}|${config.ascending}`;
+        key = `${tracksVersion}|${currentFolder}|${globalSearchQuery}|${config.column}|${config.ascending}`;
         if (key === libraryView.key) {
-            await applyActiveOrder(libraryView.paths);
+            await applyActiveOrder(libraryView.paths.length ? libraryView.paths : null);
             return; // список на экране уже актуален
         }
     }
 
     let tracks = allTracks;
+
+    if (context === 'library' && currentFolder !== null) {
+        tracks = tracks.filter(t => t.Folder === currentFolder);
+    }
 
     if (globalSearchQuery) {
         const q = globalSearchQuery.toLowerCase();
@@ -109,7 +115,7 @@ async function refreshView(context) {
     }
 
     const paths = tracks.map(t => t.FilePath);
-    await applyActiveOrder(paths);
+    await applyActiveOrder(paths.length ? paths : null);
 
     if (context === 'library') libraryView = { key, paths };
 
@@ -132,6 +138,11 @@ async function onLibraryChanged() {
         endLoading();                 // индикатор снимается даже при ошибке запроса
     }
 
+    if (await bridge.GetCurrentTrackPath()) {
+        lastTrackIndex = await bridge.GetCurrentTrackIndex();
+    }
+
+    await loadFolders();
     await refreshView('library');
     await showFirstTrackIfIdle();
 

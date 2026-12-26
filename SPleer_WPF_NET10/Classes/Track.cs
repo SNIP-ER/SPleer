@@ -6,6 +6,8 @@ public class Track
 
     public int Id { get; }
     public string FilePath { get; }
+    // Папка библиотеки, из которой добавлен трек
+    public string Folder { get; init; } = string.Empty;
     public string CoverPath { get; }
     public string Title { get; }
     public string Artist { get; }

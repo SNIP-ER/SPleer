@@ -103,10 +103,9 @@ namespace SPleer
                 {
                     ApplyZoom(Math.Clamp(scalePercent, 70, 130) / 100);
                 }
-                string? savedMusicFolder = startupSettings.Get("musicFolder");
 
                 var settings = new SettingsManager();
-                var library = new MusicLibrary(settings.Get("musicFolder"));
+                var library = new MusicLibrary(settings.GetMusicFolders());
                 var loudness = new LoudnessCache();
                 var player = new AudioPlayer();
                 player.SetMusicLibrary(library);

@@ -138,8 +138,6 @@ function renderControl(setting, currentValue) {
         }
         case 'slider':
             return `<input type='range' min='${setting.min}' max='${setting.max}' value='${currentValue}' oninput="updateSetting('${setting.key}', this.value)">`;
-        case 'folder':
-            return `<button onclick="pickSettingFolder('${setting.key}')">${t(setting.buttonLabelKey)}</button>`;
         case 'action':
             return `<button onclick="${setting.action}(this)">${t(setting.buttonLabelKey)}</button>`;
         default:
