@@ -1,13 +1,13 @@
 ﻿using System.IO;
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Windows.Forms;
 
 public class MusicLibrary
 {
     private volatile IReadOnlyList<Track> _tracks = Array.Empty<Track>();
     private readonly object _scanLock = new();
     private readonly ConcurrentQueue<(string Old, string New)> _pendingRenames = new();
+    private readonly Timer _rescanTimer;
     private int _scanVersion;
     private volatile bool _isScanning;
     private volatile IReadOnlyList<string> _folders;
@@ -29,7 +29,7 @@ public class MusicLibrary
     public event Action<string, string>? TrackRenamed;
 
     /// <summary>
-    /// 
+    /// Папки с музыкой в порядке добавления.
     /// </summary>
     public IReadOnlyList<string> Folders => _folders;
 
@@ -39,6 +39,7 @@ public class MusicLibrary
     /// <param name="folders"></param>
     public MusicLibrary(IEnumerable<string> folders)
     {
+        _rescanTimer = new Timer(_ => _ = StartScanAsync());
         _folders = folders
             .Select(NormalizeFolder)
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -46,10 +47,10 @@ public class MusicLibrary
     }
 
     /// <summary>
-    /// 
+    /// Приводит путь к единому виду, чтобы одну и ту же папку нельзя было добавить дважды.
     /// </summary>
-    /// <param name="path"></param>
-    /// <returns></returns>
+    /// <param name="path">Путь к папке.</param>
+    /// <returns>Полный путь без разделителя на конце (кроме корня диска).</returns>
     private static string NormalizeFolder(string path) =>
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 
@@ -139,9 +140,10 @@ public class MusicLibrary
     }
 
     /// <summary>
-    /// 
+    /// Приводит отслеживание изменений в соответствие со списком папок:
+    /// отключает лишние и недоступные, подключает новые.
     /// </summary>
-    /// <param name="folders"></param>
+    /// <param name="folders">Папки библиотеки.</param>
     private void UpdateWatchers(IReadOnlyList<string> folders)
     {
         // убираем лишние и недоступные
@@ -168,6 +170,7 @@ public class MusicLibrary
                     watcher.Filters.Add($"*{ext}");
                 }
 
+                watcher.Changed += OnFolderChanged;
                 watcher.Created += OnFolderChanged;
                 watcher.Deleted += OnFolderChanged;
                 watcher.Renamed += OnFileRenamed;
@@ -183,11 +186,11 @@ public class MusicLibrary
     }
 
     /// <summary>
-    /// 
+    /// Сканирует все папки. Ошибка в одной папке не мешает прочитать остальные.
     /// </summary>
-    /// <param name="folders"></param>
-    /// <param name="version"></param>
-    /// <returns></returns>
+    /// <param name="folders">Папки библиотеки.</param>
+    /// <param name="version">Номер версии скана.</param>
+    /// <returns>Найденные треки или null, если запущен более новый скан.</returns>
     private List<Track>? ScanFolders(IReadOnlyList<string> folders, int version)
     {
         var result = new List<Track>();
@@ -208,22 +211,16 @@ public class MusicLibrary
     }
 
     /// <summary>
-    /// Ответ на уведомление об добавлении/удалении трека из папки.
+    /// Откладывает пересканирование, пока изменения в папке не прекратятся.
     /// </summary>
-    private void OnFolderChanged(object sender, FileSystemEventArgs e)
-    {
-        Thread.Sleep(300);
-        _ = StartScanAsync();
-    }
+    private void ScheduleRescan() => _rescanTimer.Change(500, Timeout.Infinite);
 
-    /// <summary>
-    /// Ответ на уведомление об переименовании трека в папке.
-    /// </summary>
+    private void OnFolderChanged(object sender, FileSystemEventArgs e) => ScheduleRescan();
+
     private void OnFileRenamed(object sender, RenamedEventArgs e)
     {
-        Thread.Sleep(300);
         _pendingRenames.Enqueue((e.OldFullPath, e.FullPath));
-        _ = StartScanAsync();
+        ScheduleRescan();
     }
 
     /// <summary>
@@ -234,8 +231,8 @@ public class MusicLibrary
     /// Номер версии скана, присвоенный при запуске. Если во время работы счётчик
     /// <c>_scanVersion</c> изменился (то есть стартовал более новый скан), метод прекращает работу.
     /// </param>
-    /// <param name="result"></param>
-    /// <returns>true - успешно, иначе false.</returns>
+    /// <param name="result">Список, в который добавляются треки.</param>
+    /// <returns>false, если запущен более новый скан, иначе true.</returns>
     private bool ScanFolder(string folder, int version, List<Track> result)
     {
         if (!Directory.Exists(folder))

@@ -62,7 +62,6 @@ async function initLibrary() {
     showPlayButton();
     toggleControl(0);
 
-    const json = await bridge.GetTracksJson();
     const tracks = await getCachedTracks();
 
     if (tracks.length > 0) {

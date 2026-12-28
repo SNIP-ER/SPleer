@@ -189,9 +189,8 @@ namespace SPleer
         /// Возвращает историю прослушивания (от последнего к первому) в виде JSON-строки.
         /// </summary>
         /// <param name="limit">Сколько треков вернуть максимум.</param>
-        public string GetHistoryJson(int limit)
-        {
-            try
+        public string GetHistoryJson(int limit) =>
+            Safe(() =>
             {
                 var all = _library.GetAllTracks();
 
@@ -202,23 +201,13 @@ namespace SPleer
                     .ToList();
 
                 return JsonSerializer.Serialize(history);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Ошибка GetHistoryJson: {ex.Message}");
-                return "[]";
-            }
-        }
+            }, "[]");
 
         /// <summary>
         /// Запустить трек из истории (запись из истории удаляется).
         /// </summary>
         /// <param name="position">Позиция в истории (0 = самый недавний).</param>
-        public void PlayFromHistory(int position)
-        {
-            try { _audioPlayer.PlayFromHistory(position); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка PlayFromHistory: {ex.Message}"); }
-        }
+        public void PlayFromHistory(int position) => Safe(() => _audioPlayer.PlayFromHistory(position));
 
 
         // --- ВОСПРОИЗВЕДЕНИЕ ---
@@ -258,11 +247,7 @@ namespace SPleer
         /// Воспроизвести трек по индексу.
         /// </summary>
         /// <param name="index">Индекс трека, целое число.</param>
-        public void PlayByIndex(int index)
-        {
-            try { _audioPlayer.PlayByIndex(index); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка PlayByIndex: {ex.Message}"); }
-        }
+        public void PlayByIndex(int index) => Safe(() => _audioPlayer.PlayByIndex(index));
 
         /// <summary>
         /// Следующий трек.
@@ -277,11 +262,7 @@ namespace SPleer
         /// <summary>
         /// Запуск первого, если ничего не выбрано.
         /// </summary>
-        public void PlayFirstIfNotPlaying()
-        {
-            try { _audioPlayer.PlayFirstIfNotPlaying(); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка PlayFirstIfNotPlaying: {ex.Message}"); }
-        }
+        public void PlayFirstIfNotPlaying() => Safe(_audioPlayer.PlayFirstIfNotPlaying);
 
         /// <summary>
         /// Включает или выключает нормализацию громкости.
@@ -327,11 +308,7 @@ namespace SPleer
         /// Устанавить громкость.
         /// </summary>
         /// <param name="volume">Число от 0.0 до 1.0 .</param>
-        public void SetVolume(float volume)
-        {
-            try { _audioPlayer.SetVolume(volume); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка SetVolume: {ex.Message}"); }
-        }
+        public void SetVolume(float volume) => Safe(() => _audioPlayer.SetVolume(volume));
 
         /// <summary>
         /// Узнать уровень громкости.
