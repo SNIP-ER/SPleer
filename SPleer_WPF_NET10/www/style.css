@@ -707,6 +707,30 @@ input[type="checkbox"]:focus {
     opacity: 0.4;
 }
 
+.folder-item__rename {
+    display: flex;
+    flex-shrink: 0;
+    visibility: hidden;
+}
+
+.folder-item__rename-icon {
+    width: 12px;
+    height: 12px;
+    background-color: var(--text-secondary);
+    -webkit-mask: url('Image/pensil.svg') center / contain no-repeat;
+}
+
+.folder-item:hover .folder-item__rename,
+.folder-item:focus-within .folder-item__rename {
+    visibility: visible;
+}
+
+.folder-item__name[contenteditable='true'] {
+    text-overflow: clip;
+    outline: 1px solid var(--border-light);
+    border-radius: 4px;
+}
+
 
 /* ОСНОВНАЯ ОБЛАСТЬ (MAIN) */
 #main {
@@ -1332,7 +1356,7 @@ input[type="checkbox"]:focus {
     transform: translate(-50%, -50%);
     width: 48px;
     height: 48px;
-    background-image: url('Image/Pensil.svg');
+    background-image: url('Image/pensil.svg');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
@@ -2755,6 +2779,9 @@ input[type="checkbox"]:focus {
     }
     .menu-item {
         gap: 4px;
+    }
+    .folder-item__rename {
+        display: none;
     }
 }
 

@@ -69,5 +69,6 @@
   "tooltip.addToQueue": "Add to queue",
   "tooltip.removeFromPlaylist": "Remove from playlist",
   "tooltip.addFolder": "Add folder",
-  "tooltip.removeFolder": "Remove folder"
+  "tooltip.removeFolder": "Remove folder",
+  "tooltip.renameFolder": "Rename"
 }

@@ -69,5 +69,6 @@
   "tooltip.addToQueue": "Добавить в очередь",
   "tooltip.removeFromPlaylist": "Удалить из плейлиста",
   "tooltip.addFolder": "Добавить папку",
-  "tooltip.removeFolder": "Убрать папку"
+  "tooltip.removeFolder": "Убрать папку",
+  "tooltip.renameFolder": "Переименовать"
 }
