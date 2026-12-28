@@ -65,6 +65,7 @@ async function initLibrary() {
     const tracks = await getCachedTracks();
 
     if (tracks.length > 0) {
+        await bridge.SetCurrentTrackIndex(0);
         await updateUIByIndex(0);
         lastTrackIndex = 0;
         addTrackHighlight(0);
@@ -164,6 +165,7 @@ async function showFirstTrackIfIdle() {
     const tracks = await getCachedTracks();
     if (tracks.length === 0) return;
 
+    await bridge.SetCurrentTrackIndex(0);
     await updateUIByIndex(0);
     lastTrackIndex = 0;
     addTrackHighlight(0);

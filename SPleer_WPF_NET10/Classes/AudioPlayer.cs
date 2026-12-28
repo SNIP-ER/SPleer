@@ -740,12 +740,16 @@ namespace SPleer
         }
 
         /// <summary>
-        /// Устанавливает индекс текущего трека.
+        /// Выбирает трек, не начиная воспроизведение.
         /// </summary>
-        /// <param name="index">Индекс трека (0 — первый).</param>
+        /// <param name="index">Индекс трека в библиотеке.</param>
         public void SetCurrentTrackIndex(int index)
         {
+            var tracks = _musicLibrary?.GetAllTracks();
+            if (tracks == null || index < 0 || index >= tracks.Count) return;
+
             _currentTrackIndex = index;
+            _currentTrackPath = tracks[index].FilePath;
         }
 
         /// <summary>

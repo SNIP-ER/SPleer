@@ -9,6 +9,9 @@ async function openPlaylist(id, name, count, coverPath, duration) {
     const tracksJson = await bridge.GetPlaylistTracksJson(id);
     const tracks = JSON.parse(tracksJson);
 
+    count = tracks.length;
+    currentPlaylistData.count = count;
+
     const totalDuration = formatTotalDuration(tracks);
     const coverSrc = coverPath && count > 0
     ? coverUrl(coverPath)
@@ -146,12 +149,16 @@ function renderPlaylistRows(tracks, playlistId) {
             <div class='playlist--library__text playlist--library__col--artist marquee'>${escapeHtml(track.Artist)}</div>
             <div class='playlist--library__text playlist--library__col--album marquee'>${escapeHtml(track.Album) || '—'}</div>
             <div class='cursor-pointer icon-btn playlist--library__queue-btn' data-i18n-tooltip="tooltip.addToQueue"><img src='Image/add-queue.svg'></div>
-            <div class='cursor-pointer popup-item__check' onclick='event.stopPropagation(); removeFromPlaylist(${playlistId})'><img src='Image/check.svg'></div>
+            <div class='cursor-pointer popup-item__check playlist__remove-btn'><img src='Image/check.svg'></div>
             <div class='playlist--library__text playlist--library__text--time'>${track.DurationFormatted}</div>
         `;
         row.addEventListener('click', () => playByPath(track.FilePath));
         row.querySelector('.playlist--library__queue-btn')
             .addEventListener('click', (e) => onQueueButtonClick(e, track.FilePath));
+        row.querySelector('.playlist__remove-btn').addEventListener('click', (e) => {
+            e.stopPropagation(); // не запускать трек
+            removeFromPlaylist(playlistId, track.FilePath);
+        });
         body.appendChild(row);
     });
 
@@ -335,10 +342,10 @@ async function addToPlaylist(playlistId) {
  * @async
  */
 async function removeFromPlaylist(playlistId, trackPath) {
-    const currentTrackPath = await bridge.GetCurrentTrackPath();
-    if (!currentTrackPath) return;
+    const path = trackPath ?? await bridge.GetCurrentTrackPath();
+    if (!path) return;
 
-    await bridge.RemoveTrackFromPlaylist(playlistId, currentTrackPath);
+    await bridge.RemoveTrackFromPlaylist(playlistId, path);
     if (currentPlaylistId === playlistId && currentPlaylistData) {
         openPlaylist(currentPlaylistData.id, currentPlaylistData.name, currentPlaylistData.count, currentPlaylistData.coverPath, currentPlaylistData.duration);
     }
