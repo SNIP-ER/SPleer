@@ -46,58 +46,13 @@ async function toggleQueue(value) {
     }    
 }
 
-/**
- * Отрисовка треков из очереди.
- * @async
+/** 
+ * Строка трека для очереди и истории; без onClick это строка "Сейчас играет". 
+ * @param {string} track - Путь трека.
  */
-async function renderQueue() {
-    const listContainer = document.getElementById('turn-content__next--content');
-
-    const json = await bridge.GetQueueJson(50);
-    const queue = JSON.parse(json);
-
-    const fragment = document.createDocumentFragment();
-
-    queue.forEach((track, index) => {
-        const row = document.createElement('div');
-        const coverSrc = getTrackCoverSrc(track);
-
-        row.className = 'queue__row';
-        row.id = `queue-row-${index}`;
-        row.innerHTML = `
-            <div class='queue__cover'>
-                <img class='queue__cover-img' src='${coverSrc}'>
-            </div>
-            <div class='queue__info'>
-                <div class='marquee queue__title'>${escapeHtml(track.Title)}</div>
-                <div class='marquee queue__col--artist'>${escapeHtml(track.Artist)}</div>
-            </div>
-        `;
-        row.addEventListener('click', () => playFromQueue(index));
-        fragment.appendChild(row);
-    });
-
-    listContainer.replaceChildren(fragment);
-    activateMarquees(listContainer);
-}
-
-/**
- * Отрисовка текущего трека в блоке "Сейчас играет".
- * @async
- */
-async function renderNowPlaying() {
-    const container = document.getElementById('turn-content__now--content');
-
-    const tracks = await getCachedTracks();
-    const track = tracks[lastTrackIndex];
-
-    if (!track) {
-        container.replaceChildren();
-        return;
-    }
-
+function createQueueRow(track, onClick) {
     const row = document.createElement('div');
-    row.className = 'queue__row queue__row--now';
+    row.className = onClick ? 'queue__row' : 'queue__row queue__row--now';
     row.innerHTML = `
         <div class='queue__cover'>
             <img class='queue__cover-img' src='${getTrackCoverSrc(track)}'>
@@ -107,88 +62,62 @@ async function renderNowPlaying() {
             <div class='marquee queue__col--artist'>${escapeHtml(track.Artist)}</div>
         </div>
     `;
+    if (onClick) row.addEventListener('click', onClick);
+    return row;
+}
 
-    container.replaceChildren(row);
+/**
+ * Заменяет содержимое списка новыми строками и включает в них бегущую строку.
+ * @param {HTMLElement} container - Список очереди или истории.
+ * @param {HTMLElement[]} rows - Готовые строки треков.
+ */
+function fillQueueList(container, rows) {
+    container.replaceChildren(...rows);
     activateMarquees(container);
 }
 
 /**
- * Отрисовка всей вкладки очереди: текущий трек и список ближайших.
+ * Отображение вкладки очереди.
  * @async
  */
 async function renderQueueTab() {
-    await Promise.all([renderNowPlaying(), renderQueue()]);
+    const current = (await getCachedTracks())[lastTrackIndex];
+    const queue = JSON.parse(await bridge.GetQueueJson(50));
+
+    fillQueueList(document.getElementById('turn-content__now--content'),
+        current ? [createQueueRow(current)] : []);
+    fillQueueList(document.getElementById('turn-content__next--content'),
+        queue.map((track, i) => createQueueRow(track, () => playFromQueue(i))));
 }
 
 /**
- * Запускает трек из очереди по его позиции в списке.
- * @param {number} position - Позиция в очереди.
- * @async
- */
-async function playFromQueue(position) {
-    removeTrackHighlight(lastTrackIndex);
-    await bridge.PlayFromQueue(position);
-
-    lastTrackIndex = await bridge.GetCurrentTrackIndex();
-    currentPlayingPath = await bridge.GetCurrentTrackPath();
-
-    addTrackHighlight(lastTrackIndex);
-    showPauseButton();
-    startProgressUpdate();
-    await updateUIByIndex(lastTrackIndex);
-}
-
-/**
- * Отрисовка треков из истории.
+ * Отображение истории.
  * @async
  */
 async function renderHistory() {
-    const listContainer = document.getElementById('history-popup__history-content');
-
-    const json = await bridge.GetHistoryJson(50);
-    const history = JSON.parse(json);
-
-    const fragment = document.createDocumentFragment();
-
-    history.forEach((track, index) => {
-        const row = document.createElement('div');
-        const coverSrc = getTrackCoverSrc(track);
-
-        row.className = 'queue__row';
-        row.id = `history-row-${index}`;
-        row.innerHTML = `
-            <div class='queue__cover'>
-                <img class='queue__cover-img' src='${coverSrc}'>
-            </div>
-            <div class='queue__info'>
-                <div class='marquee queue__title'>${escapeHtml(track.Title)}</div>
-                <div class='marquee queue__col--artist'>${escapeHtml(track.Artist)}</div>
-            </div>
-        `;
-        row.addEventListener('click', () => playFromHistory(index));
-        fragment.appendChild(row);
-    });
-
-    listContainer.replaceChildren(fragment);
-    activateMarquees(listContainer);
+    const history = JSON.parse(await bridge.GetHistoryJson(50));
+    fillQueueList(document.getElementById('history-popup__history-content'),
+        history.map((track, i) => createQueueRow(track, () => playFromHistory(i))));
 }
 
 /**
- * Запускает трек из истории по его позиции в списке истории.
- * @param {number} position - Позиция в истории (0 = самый недавний).
+ * Запуск трека из очереди.
+ * @param {number} position - Позиция трека в очереди.
+ * @async
+ */
+async function playFromQueue(position) {
+    await bridge.PlayFromQueue(position);
+    await syncPlayer();
+}
+
+/**
+ * Запуск трека из истории.
+ * @param {number} position - Позиция трека в истории.
  * @async
  */
 async function playFromHistory(position) {
-    removeTrackHighlight(lastTrackIndex);
     await bridge.PlayFromHistory(position);
-
-    lastTrackIndex = await bridge.GetCurrentTrackIndex();
-    currentPlayingPath = await bridge.GetCurrentTrackPath();
-
-    addTrackHighlight(lastTrackIndex);
-    showPauseButton();
-    startProgressUpdate();
-    await updateUIByIndex(lastTrackIndex);
+    await syncPlayer();
 }
 
 /**
@@ -212,7 +141,7 @@ function refreshQueuePopupIfOpen() {
  * @async
  */
 async function addToQueue(path) {
-    await window.chrome.webview.hostObjects.musicLibrary.AddToQueue(path);
+    await bridge.AddToQueue(path);
     refreshQueuePopupIfOpen();
 }
 

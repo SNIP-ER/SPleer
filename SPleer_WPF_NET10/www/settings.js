@@ -1,4 +1,5 @@
 let settingsOpen = false;
+let isMaximized = false;
 let windowedScale = 100;
 let maximizedScale = 'none';
 
@@ -31,7 +32,7 @@ async function applySettingsOnStartup(savedSettings) {
     const lang = languageCodes[savedSettings.language] || window.__cachedLang || 'en';
     await loadLanguage(lang);
 
-    document.documentElement.dataset.parallax = String(savedSettings.parallax ?? true);
+    document.documentElement.dataset.parallax = String(savedSettings.parallaxCover ?? true);
     document.documentElement.dataset.visualizer = savedSettings.visualization || 'threads';
 }
 
@@ -136,12 +137,8 @@ function renderControl(setting, currentValue) {
                 </div>
             </div>`;
         }
-        case 'slider':
-            return `<input type='range' min='${setting.min}' max='${setting.max}' value='${currentValue}' oninput="updateSetting('${setting.key}', this.value)">`;
         case 'action':
             return `<button onclick="${setting.action}(this)">${t(setting.buttonLabelKey)}</button>`;
-        default:
-            return `<input type='text' value='${escapeHtml(currentValue || '')}' onchange="updateSetting('${setting.key}', this.value)">`;
     }
 }
 
@@ -172,15 +169,7 @@ async function updateSetting(key, value) {
             await loadPlaylists();
         }
 
-        if (currentPlaylistId !== null) {
-            await openPlaylist(
-                currentPlaylistData.id,
-                currentPlaylistData.name,
-                currentPlaylistData.count,
-                currentPlaylistData.coverPath,
-                currentPlaylistData.duration
-            );
-        }
+        if (currentPlaylistId !== null) await openPlaylist(currentPlaylistId);
     }
     if (key === 'playbackMode') {
         await bridge.SetLoudnessMode(String(value));
@@ -198,26 +187,6 @@ async function updateSetting(key, value) {
     }
     if (key === 'visualization') {
         document.documentElement.dataset.visualizer = value;
-    }
-}
-
-/**
- * Выбор папки с музыкой.
- * @param {string} key - Ключ настройки.
- * @async
- */
-async function pickSettingFolder(key) {
-    const path = await bridge.PickFolder();
-    if (!path) return;
-
-    beginLoading();
-    try {
-        const ok = await bridge.SetMusicFolderPath(path);
-        if (!ok) endLoading(); // скан не стартовал, события не будет
-    }
-    catch (e) {
-        endLoading();
-        console.error('Ошибка смены папки:', e);
     }
 }
 

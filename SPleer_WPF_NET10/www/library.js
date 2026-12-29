@@ -2,17 +2,13 @@ const LOADING_DELAY_MS = 400;
 
 let searchDebounceTimer = null;
 let globalSearchQuery = '';
+let loadingIndicatorTimer = null;
+let loadingIndicatorVisible = false;
+let libraryView = { key: null, paths: [] };
+
 
 /**
- * Загружает список треков из C#.
- * @async
- */
-async function loadTracks() {
-    await refreshView('library');
-}
-
-/**
- * 
+ * Показывает индикатор загрузки, если скан длится дольше LOADING_DELAY_MS.
  */
 function beginLoading() {
     clearTimeout(loadingIndicatorTimer);
@@ -29,7 +25,7 @@ function beginLoading() {
 }
 
 /**
- * 
+ * Отменяет отложенный показ и убирает индикатор загрузки.
  */
 function endLoading() {
     clearTimeout(loadingIndicatorTimer);
@@ -40,7 +36,7 @@ function endLoading() {
 }
 
 /**
- * 
+ * Заменяет список треков надписью о загрузке.
  */
 function showLoadingIndicator() {
     libraryView.key = null;
@@ -53,27 +49,13 @@ function showLoadingIndicator() {
  * @async
  */
 async function initLibrary() {
-    if (await bridge.IsScanning()) {
-        beginLoading();
-    }
+    if (await bridge.IsScanning()) beginLoading();
     
     await loadFolders();
-    await loadTracks();
+    await refreshView('library');
     showPlayButton();
     toggleControl(0);
-
-    const tracks = await getCachedTracks();
-
-    if (tracks.length > 0) {
-        await bridge.SetCurrentTrackIndex(0);
-        await updateUIByIndex(0);
-        lastTrackIndex = 0;
-        addTrackHighlight(0);
-        showPlayButton();
-    } else {
-        document.getElementById('player__cover-img').classList.add('u-hidden');
-        document.getElementById('player__cover').classList.add('u-hidden');
-    }
+    await showFirstTrackIfIdle();
 }
 
 /**
@@ -89,16 +71,15 @@ async function refreshView(context) {
     let key = null;
     if (context === 'library') {
         key = `${tracksVersion}|${currentFolder}|${globalSearchQuery}|${config.column}|${config.ascending}`;
-        if (key === libraryView.key) {
-            await applyActiveOrder(libraryView.paths.length ? libraryView.paths : null);
-            return; // список на экране уже актуален
-        }
+        if (key === libraryView.key) return; // список на экране уже актуален
     }
 
     let tracks = allTracks;
 
-    if (context === 'library' && currentFolder !== null) {
-        tracks = tracks.filter(t => t.Folder === currentFolder);
+    if (context === 'library') {
+        tracks = currentFolder !== null
+            ? tracks.filter(t => t.Folder === currentFolder)
+            : tracks.filter(t => !t.IsDuplicate);
     }
 
     if (globalSearchQuery) {
@@ -115,7 +96,6 @@ async function refreshView(context) {
     }
 
     const paths = tracks.map(t => t.FilePath);
-    await applyActiveOrder(paths.length ? paths : null);
 
     if (context === 'library') libraryView = { key, paths };
 
@@ -156,20 +136,20 @@ async function onLibraryChanged() {
 }
 
 /**
- * Если плеер ещё пуст (библиотека была пустой), показывает первый трек.
+ * Если трек ещё не выбран, показывает первый.
+ * При пустой библиотеке прячет обложку.
  * @async
  */
 async function showFirstTrackIfIdle() {
-    if (!document.getElementById('player__cover-img').classList.contains('u-hidden')) return;
+    const isEmpty = (await getCachedTracks()).length === 0;
+    document.getElementById('player__cover-img').classList.toggle('u-hidden', isEmpty);
+    document.getElementById('player__cover').classList.toggle('u-hidden', isEmpty);
 
-    const tracks = await getCachedTracks();
-    if (tracks.length === 0) return;
+    if (isEmpty || await bridge.GetCurrentTrackPath()) return;
 
     await bridge.SetCurrentTrackIndex(0);
     await updateUIByIndex(0);
-    lastTrackIndex = 0;
     addTrackHighlight(0);
-    showPlayButton();
 }
 
 /**
@@ -244,4 +224,55 @@ function updateSortIndicators(config) {
         activeHeader.classList.add('sort-active');
         if (!config.ascending) activeHeader.classList.add('sort-desc');
     }
+}
+
+/**
+ * Отрисовывает список треков библиотеки.
+ * @param {Array<Object>} tracks - Массив треков для отображения.
+ */
+function renderLibraryRows(tracks) {
+    const container = document.querySelector('#library__body');
+    container.innerHTML = '';
+
+    if (loadingIndicatorVisible) {
+        showLoadingIndicator();
+        return;
+    }
+
+    const libraryIndex = new Map((cachedTracks ?? []).map((t, i) => [t.FilePath, i]));
+    const order = tracks.map(t => t.FilePath);
+
+    tracks.forEach((track, index) => {
+        const id = libraryIndex.get(track.FilePath);
+        const row = document.createElement('div');
+        const coverSrc = getTrackCoverSrc(track);
+
+        row.className = 'library__row';
+        row.id = `track-row-${id}`;
+        row.innerHTML = `
+            <div class='library__text library__text--cell library__col--number' id='track-number-${id}'>
+                <span class='library__number'>${index + 1}</span>
+                <img class='library__play-icon' src='Image/play.svg'>
+            </div>
+            <div class='library__text library__text--cell library__col--title'>
+                <img class='library__cover' src='${coverSrc}'>
+                <span class='marquee'>${escapeHtml(track.Title)}</span>
+            </div>
+            <div class='marquee library__text library__text--cell library__col--artist'>${escapeHtml(track.Artist)}</div>
+            <div class='marquee library__text library__text--cell library__col--album'>${escapeHtml(track.Album) || '—'}</div>
+            <div class='library__col--queue icon-btn cursor-pointer' data-i18n-tooltip="tooltip.addToQueue"><img src='Image/add-queue.svg'></div>
+            <div class='library__text library__text--time'>${track.DurationFormatted}</div>
+        `;
+        row.addEventListener('click', () => playByPath(track.FilePath, order));
+        row.querySelector('.library__col--queue').addEventListener('click', (e) => onQueueButtonClick(e, track.FilePath));
+        container.appendChild(row);
+    });
+
+    if (!cachedTracks?.length) {
+        document.getElementById('player__cover-img').classList.add('u-hidden');
+        document.getElementById('player__cover').classList.add('u-hidden');
+    }
+
+    addTrackHighlight(lastTrackIndex);
+    activateMarquees(document.getElementById('library__body'));
 }

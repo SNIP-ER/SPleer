@@ -14,7 +14,7 @@ public static class AppPaths
     {
         get
         {
-            // Если у пользователя уже есть старая папка Music рядом с exe
+            // если у пользователя уже есть старая папка Music рядом с exe
             string legacy = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Music");
             return Directory.Exists(legacy)
                 ? legacy
@@ -28,7 +28,6 @@ public static class AppPaths
     public static void Init()
     {
         Directory.CreateDirectory(DataFolder);
-        Directory.CreateDirectory(CoversFolder);
 
         string old = AppDomain.CurrentDomain.BaseDirectory;
         foreach (var name in new[] { "Settings.json", "Playlists.json", "Loudness.json" })
@@ -46,5 +45,7 @@ public static class AppPaths
             foreach (var f in Directory.GetFiles(oldCovers))
                 try { File.Copy(f, Path.Combine(CoversFolder, Path.GetFileName(f))); } catch { }
         }
+
+        Directory.CreateDirectory(CoversFolder);
     }
 }

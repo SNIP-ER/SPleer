@@ -6,142 +6,101 @@ let volumeTarget = 0;
 let tooltipTarget = null;
 let tooltipTimer = null;
 let volumeSaveDebounceTimer = null;
+let updateInterval;
+let savedVolume = 40;
 
 /**
- * Воспроизводит первый трек, если ничего не выбрано, или переключает Play/Pause.
+ * Приводит интерфейс к состоянию плеера: подсветка, данные трека, Play/Pause, прогресс.
+ * Вызывается после любой команды воспроизведения, а из C# после автопереключения.
+ * @async
+ */
+async function syncPlayer() {
+    const index = await bridge.GetCurrentTrackIndex();
+    const playing = await bridge.GetPlayerState() === 1;
+
+    removeTrackHighlight(lastTrackIndex);
+    addTrackHighlight(index);
+    await updateUIByIndex(index);
+
+    if (playing) {
+        showPauseButton();
+        startProgressUpdate();
+    } else {
+        showPlayButton();
+        stopProgressUpdate();
+    }
+}
+
+/** 
+ * Запускает выбранный трек или снимает с паузы. 
  * @async
  */
 async function playOrResume() {
-    try {
-        const tracks = await getCachedTracks();
+    if ((await getCachedTracks()).length === 0) return;
 
-        if (tracks.length === 0) return;
-
-        await bridge.ResumeTrack();
-
-        const currentIndex = await bridge.GetCurrentTrackIndex();
-
-        if (currentIndex < 0) {
-            await bridge.PlayFirstIfNotPlaying();
-        }
-
-        const newIndex = await bridge.GetCurrentTrackIndex();
-
-        if (newIndex >= 0) {
-            await updateUIByIndex(newIndex);
-            showPauseButton();
-            startProgressUpdate();
-        }
-    } catch (e) {
-        console.error('Ошибка playOrResume:', e);
-    }
+    await bridge.Play();
+    await syncPlayer();
 }
 
-/**
- * Ставит трек на паузу.
+/** 
+ * Ставит трек на паузу. 
  * @async
  */
 async function pause() {
-    await bridge.PauseTrack();
-    showPlayButton();
-    stopProgressUpdate();
+    await bridge.Pause();
+    await syncPlayer();
 }
 
-/**
- * Воспроизводит трек по пути.
- * @param {string} filePath - Путь файла.
- * @async
+/** 
+ * Запускает трек; повторный клик по текущему ставит на паузу или продолжает.
+ * @param {string} filePath - путь трека.
+ * @param {string[]} [order] - Порядок списка, из которого запущен трек.
+ * @async 
  */
-async function playByPath(filePath) {
-    const tracks = await getCachedTracks();
-    if (tracks.length === 0) return;
-
-    if (currentPlayingPath === filePath) {
-        const state = await bridge.GetPlayerState();
-
-        if (state === 1) {
-            await bridge.PauseTrack();
-            showPlayButton();
-            stopProgressUpdate();
-        } else {
-            await bridge.ResumeTrack();
-            const newState = await bridge.GetPlayerState();
-            if (newState === 0) {
-                await bridge.PlayTrack(filePath);
-            }
-            showPauseButton();
-            startProgressUpdate();
-        }
-        return;
-    }
-    currentPlayingPath = filePath;
-
-    const index = tracks.findIndex(t => t.FilePath === filePath);
+async function playByPath(filePath, order) {
+    const index = (await getCachedTracks()).findIndex(t => t.FilePath === filePath);
     if (index === -1) return;
 
-    removeTrackHighlight(lastTrackIndex);
-    await bridge.PlayByIndex(index);
-    addTrackHighlight(index);
+    if (await bridge.GetCurrentTrackPath() !== filePath) {
+        if (order) await applyActiveOrder(order);
+        await bridge.PlayByIndex(index);
+    }
+    else if (await bridge.GetPlayerState() === 1) await bridge.Pause();
+    else await bridge.Play();
 
-    lastTrackIndex = index;
-    showPauseButton();
-    startProgressUpdate();
-    updateUIByIndex(index);
+    await syncPlayer();
 }
 
-/**
- * Воспроизводит первый трек в плейлисте, если ничего не выбрано, или переключает Play/Pause.
+/** 
+ * Кнопка Play открытого плейлиста: дальше играет этот плейлист.
  * @async
  */
 async function playPlaylist() {
-    const tracksJson = await bridge.GetPlaylistTracksJson(currentPlaylistId);
-    const tracks = JSON.parse(tracksJson);
+    let tracks = JSON.parse(await bridge.GetPlaylistTracksJson(currentPlaylistId));
     if (tracks.length === 0) return;
 
-    const state = await bridge.GetPlayerState();
-    const currentTrackPath = await bridge.GetCurrentTrackPath();
-    const isCurrentTrackInPlaylist = tracks.some(t => t.FilePath === currentTrackPath);
+    const { column, ascending } = sortConfigs.playlist;
+    if (column) tracks = sortTracksArray(tracks, column, ascending);
 
-    if (state === 1 && isCurrentTrackInPlaylist) {
-        await bridge.PauseTrack();
-        showPlayButton();
-        stopProgressUpdate();
-        return;
-    }
+    const order = tracks.map(t => t.FilePath);
+    await applyActiveOrder(order);
 
-    if (isCurrentTrackInPlaylist) {
-        await bridge.ResumeTrack();
-    } else {
-        await playByPath(tracks[0].FilePath);
-    }
-
-    showPauseButton();
-    startProgressUpdate();
+    const current = await bridge.GetCurrentTrackPath();
+    await playByPath(order.includes(current) ? current : order[0]);
 }
 
-/**
+/** 
  * Переключает трек.
  * @param {number} param - 0 = следующий, 1 = предыдущий.
- * @async
+ * @async 
  */
 async function flipTrack(param) {
-    const tracks = await getCachedTracks();
+    if ((await getCachedTracks()).length === 0) return;
 
-    if (tracks.length === 0) return;
+    if (param === 0) await bridge.PlayNext();
+    else await bridge.PlayPrevious();
 
-    removeTrackHighlight(lastTrackIndex);
-    if (param === 0) {
-        await bridge.PlayNext();
-    } else if (param === 1) {
-        await bridge.PlayPrevious();
-    }
-
-    lastTrackIndex = await bridge.GetCurrentTrackIndex();
-    currentPlayingPath = await bridge.GetCurrentTrackPath();
-    addTrackHighlight(lastTrackIndex);
-    showPauseButton();
-    startProgressUpdate();
-    await updateUIForCurrentTrack();
+    await syncPlayer();
 }
 
 /**
@@ -198,34 +157,16 @@ async function updateUIByIndex(index) {
  * Переключает режим воспроизведения: последовательный / случайный.
  */
 function toggleMode() {
-    const btn = document.getElementById('btn-shuffle');
-    const btn2 = document.querySelector('.playlist__buttons--toggle')
-    const isActive = btn.classList.contains('active');
-
-    if (isActive) {
-        btn.classList.remove('active');
-        btn2?.classList.remove('active');
-        bridge.SetMode('sequential');
-    } else {
-        btn.classList.add('active');
-        btn2?.classList.add('active');
-        bridge.SetMode('shuffle');
-    }
+    const isShuffle = document.getElementById('btn-shuffle').classList.toggle('active');
+    document.querySelector('.playlist__buttons--toggle')?.classList.toggle('active', isShuffle);
+    bridge.SetMode(isShuffle ? 'shuffle' : 'sequential');
 }
 
 /**
  * Включает и выключает зацикливание трека.
  */
 function toggleRepeat() {
-    const btn = document.getElementById('btn-repeat');
-    const isActive = btn.classList.contains('active');
-
-    if (isActive) {
-        btn.classList.remove('active');
-    } else {
-        btn.classList.add('active');
-    }
-
+    document.getElementById('btn-repeat').classList.toggle('active');
     bridge.ToggleRepeatOne();
 }
 
@@ -322,15 +263,7 @@ async function initVolume(savedSettings) {
     volumeSlider.style.setProperty('--volume', `${storedVolume}%`);
     await bridge.SetVolume(storedVolume / 100);
 
-    const volumeIcon = document.getElementById('player__volume-icon');
-    const volumeNotIcon = document.getElementById('player__volumeNot-icon');
-    if (storedVolume > 0) {
-        volumeIcon.classList.remove('u-hidden');
-        volumeNotIcon.classList.add('u-hidden');
-    } else {
-        volumeIcon.classList.add('u-hidden');
-        volumeNotIcon.classList.remove('u-hidden');
-    }
+    updateVolumeIcon(storedVolume);
 }
 
 /**
@@ -474,6 +407,13 @@ function hideTooltip() {
     tooltipTarget = null;
     tooltipEl.classList.remove('visible');
 }
+
+// Обработчик перемотки трека
+document.getElementById('time-progress').addEventListener('input', async (e) => {
+    const slider = e.target;
+    slider.style.setProperty('--volume', `${(slider.value / slider.max) * 100}%`);
+    await bridge.SeekTo(parseFloat(slider.value));
+});
 
 document.addEventListener('mouseover', e => {
     const el = e.target.closest('[data-i18n-tooltip]');

@@ -21,6 +21,8 @@ namespace SPleer
             [130] = (775, 596),
         };
 
+        private readonly SettingsManager _settings = new();
+
         private System.Windows.Forms.NotifyIcon? _trayIcon;
         private System.Windows.Forms.ToolStripMenuItem? _trayOpenItem;
         private System.Windows.Forms.ToolStripMenuItem? _trayExitItem;
@@ -35,7 +37,7 @@ namespace SPleer
         public MainWindow()
         {
             InitializeComponent();
-            ApplyThemeBackground(new SettingsManager().Get("theme"));
+            ApplyThemeBackground(_settings.Get("theme"));
 
             this.StateChanged += MainWindow_StateChanged;
             this.Loaded += MainWindow_Loaded;
@@ -50,7 +52,7 @@ namespace SPleer
         {
             base.OnSourceInitialized(e);
             // Только теперь у окна есть дескриптор
-            ApplyThemeBackground(new SettingsManager().Get("theme"));
+            ApplyThemeBackground(_settings.Get("theme"));
         }
 
         private void MainWindow_StateChanged(object? sender, EventArgs e)
@@ -94,7 +96,7 @@ namespace SPleer
                 webView21.CoreWebView2.SetVirtualHostNameToFolderMapping(
                     "appfiles.local", AppPaths.CoversFolder, CoreWebView2HostResourceAccessKind.Allow);
 
-                var startupSettings = new SettingsManager();
+                var startupSettings = _settings;
 
                 SetCloseAction(startupSettings.Get("close_btn"));
 
@@ -104,12 +106,10 @@ namespace SPleer
                     ApplyZoom(Math.Clamp(scalePercent, 70, 130) / 100);
                 }
 
-                var settings = new SettingsManager();
+                var settings = _settings;
                 var library = new MusicLibrary(settings.GetMusicFolders());
                 var loudness = new LoudnessCache();
-                var player = new AudioPlayer();
-                player.SetMusicLibrary(library);
-                player.SetLoudnessCache(loudness);
+                var player = new AudioPlayer(library, loudness);
                 var playlists = new PlaylistManager(library);
 
                 _bridge = new MusicLibraryBridge(library, playlists, player, loudness, settings, this);

@@ -2,7 +2,7 @@
 
 public class SettingsManager
 {
-    private Dictionary<string, string> _settings;
+    private Dictionary<string, string> _settings = new();
     private readonly string _filePath;
 
     public SettingsManager()
@@ -17,16 +17,16 @@ public class SettingsManager
     /// </summary>
     private void Load()
     {
-        if (File.Exists(_filePath))
+        try
         {
-            var json = File.ReadAllText(_filePath);
-            _settings = string.IsNullOrWhiteSpace(json)
-                ? new Dictionary<string, string>()
-                : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new();
+            if (File.Exists(_filePath))
+                _settings = System.Text.Json.JsonSerializer
+                    .Deserialize<Dictionary<string, string>>(File.ReadAllText(_filePath)) ?? new();
         }
-        else
+        catch (Exception ex)
         {
-            _settings = new Dictionary<string, string>();
+            // повреждённый файл не мешает запуску
+            System.Diagnostics.Debug.WriteLine($"Ошибка загрузки настроек: {ex.Message}");
         }
     }
 

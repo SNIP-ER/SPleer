@@ -47,17 +47,17 @@ async function loadFolders() {
 }
 
 /**
- * 
- * @returns 
+ * Открыта ли сейчас вкладка библиотеки.
+ * @returns true - открыта, иначе false.
  */
 function isLibraryTabActive() {
     return !document.getElementById('library').classList.contains('u-hidden');
 }
 
 /**
- * 
- * @param {*} path 
- * @param {*} item 
+ * Показывает в библиотеке треки только из выбранной папки.
+ * @param {string} path - Путь к папке.
+ * @param {HTMLElement} item - Пункт этой папки в боковой панели.
  */
 function openFolder(path, item) {
     currentFolder = path;
@@ -67,27 +67,19 @@ function openFolder(path, item) {
 }
 
 /**
- * Добавление папки с музыкой.
+ * Открывает выбор папки с музыкой.
  * @async
  */
 async function addFolder() {
-    const path = await bridge.PickFolder();
-    if (!path) return;
+    bridge.PickMusicFolder();
+}
 
+/** 
+ * Вызывается из C# после добавления папки.
+ */
+async function onFolderAdded() {
     beginLoading();
-    try {
-        const ok = await bridge.AddMusicFolder(path);
-        if (!ok) {
-            endLoading();
-            await refreshView('library');
-            return;
-        }
-        await loadFolders();
-    }
-    catch (e) {
-        endLoading();
-        console.error('Ошибка добавления папки:', e);
-    }
+    await loadFolders();
 }
 
 /**

@@ -1,294 +1,340 @@
 ﻿using NAudio.SoundFile;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
-using System.IO;
 using System.Diagnostics;
+using System.IO;
 
 namespace SPleer
 {
     public class AudioPlayer
     {
-        // Максимальное колчиество треков в истории
         private const int HistoryLimit = 200;
-
-        // Спектр для визуализации
-        private readonly SpectrumAnalyzer _spectrum = new();
-
-        // Устройство вывода
-        private IWavePlayer? outputDevice;
-        // Читатель аудиофайла
-        private WaveStream? audioFile;
-        private VolumeSampleProvider? volumeProvider;
-        // Нормализация
-        private VolumeSampleProvider? gainProvider;
-        private LoudnessCache? _loudness;
-        // Режим «Нормально»
-        private double _targetRmsDb = -16.0;
-        private double? _currentRmsDb;
-        // Ссылка на библиотеку треков
-        private MusicLibrary? _musicLibrary;
-        // История треков
-        private List<int> _history = new();
-        // Треки, проигранные в текущем круге случайного режима (пути файлов)
-        private readonly HashSet<string> _played = new();
-        // Непроигранные треки текущего круга в случайном порядке. Первый = следующий.
-        private List<string>? _bag;
-        // Треки, добавленные в очередь вручную (пути)
-        private readonly List<string> _userQueue = new();
-        // Явный порядок путей
-        private List<string>? _activeOrder = null;
-        // Текущий режим воспроизведения
-        private PlaybackMode _currentMode = PlaybackMode.Sequential;
-        // Путь к текущему файлу
-        private string? currentFilePath;
-        private string? _currentTrackPath = null;
-        // Громкость, установленная пользователем
-        private float _userVolume = 0.6f;
-        private float _normalizedVolume = 1.0f;
-        // Индекс текущего трека
-        private int _currentTrackIndex = -1;
-        // Флаг для кнопки repeat
-        private bool _isRepeatOne = false;
-        // Флаг для включения/выключения нормализации громкости
-        private bool _normalizationEnabled = true;
-
-        public bool IsPlaying => outputDevice?.PlaybackState == PlaybackState.Playing;
-        // Текущая позиция в секундах
-        public double CurrentPosition => audioFile?.CurrentTime.TotalSeconds ?? 0;
-        // Длительность трека в секундах
-        public double TotalDuration => audioFile?.TotalTime.TotalSeconds ?? 0;
-        public WaveStream? AudioFile => audioFile;
-        // Уровни частотных полос; на паузе нули
-        public float[] GetSpectrum() => IsPlaying ? _spectrum.GetBands() : new float[SpectrumAnalyzer.BandCount];
-
-        /// <summary>Трек доиграл до конца сам (не остановлен вручную).</summary>
-        public event Action? TrackEnded;
-        /// <summary>Начал играть другой трек. Параметр: индекс в библиотеке.</summary>
-        public event Action<int>? TrackChanged;
-
         private static readonly string[] SoundFileExtensions = { ".ogg", ".flac", ".aiff", ".aif", ".opus" };
 
+        private readonly MusicLibrary _library;
+        private readonly LoudnessCache _loudness;
+        private readonly SpectrumAnalyzer _spectrum = new();
 
-        // --- Воспроизведение ---
+        // Ресурсы играющего трека
+        private IWavePlayer? _output;
+        private WaveStream? _reader;
+        private VolumeSampleProvider? _gain;       // нормализация
+        private VolumeSampleProvider? _userGain;   // громкость пользователя
+
+        // Навигация (везде пути)
+        private string? _currentPath;
+        private List<string>? _activeOrder;                  // null = порядок библиотеки
+        private readonly List<string> _userQueue = new();    // добавленные в очередь вручную
+        private readonly List<string> _history = new();      // последний элемент = самый недавний
+        private readonly HashSet<string> _played = new();    // сыграно в текущем случайном круге
+        private List<string>? _bag;                          // несыгранные треки круга, первый = следующий
+        private PlaybackMode _mode = PlaybackMode.Sequential;
+        private bool _repeatOne;
+
+        // Звук
+        private float _volume = 0.6f;
+        private double _targetRmsDb = -16.0;
+        private double? _currentRmsDb;
+        private bool _normalizationEnabled = true;
 
         /// <summary>
-        /// Включает или выключает автоматическую нормализацию громкости при воспроизведении.
+        /// Трек доиграл до конца сам (не остановлен вручную).
         /// </summary>
-        /// <param name="enabled">true — нормализация включена.</param>
-        public void SetNormalizationEnabled(bool enabled)
+        public event Action? TrackEnded;
+
+        /// <summary>
+        /// Создаёт экземпляр класса <see cref="AudioPlayer"/>.
+        /// </summary>
+        /// <param name="library">Библиотека треков.</param>
+        /// <param name="loudness">Громкость треков.</param>
+        public AudioPlayer(MusicLibrary library, LoudnessCache loudness)
         {
-            _normalizationEnabled = enabled;
-            RecalcGain();
+            _library = library;
+            _loudness = loudness;
+        }
+
+
+        // --- Состояние ---
+
+        public bool IsPlaying => _output?.PlaybackState == PlaybackState.Playing;
+        public double CurrentPosition => _reader?.CurrentTime.TotalSeconds ?? 0;
+        public double TotalDuration => _reader?.TotalTime.TotalSeconds ?? 0;
+        public string? CurrentTrackPath => _currentPath;
+        public int CurrentTrackIndex => _currentPath == null ? -1 : _library.IndexOfPath(_currentPath);
+
+        /// <summary>
+        /// Уровни частотных полос; на паузе нули.
+        /// </summary>
+        public float[] GetSpectrum() => IsPlaying ? _spectrum.GetBands() : new float[SpectrumAnalyzer.BandCount];
+
+
+        // --- Управление воспроизведением ---
+
+        /// <summary>
+        /// Снимает с паузы. Если ничего не загружено, запускает выбранный трек (или первый).
+        /// </summary>
+        public void Play()
+        {
+            if (IsPlaying) return;
+
+            if (_output?.PlaybackState == PlaybackState.Paused) _output.Play();
+            else PlayByIndex(Math.Max(CurrentTrackIndex, 0));
         }
 
         /// <summary>
-        /// Начало воспроизведения.
-        /// </summary>
-        /// <remarks>
-        /// Суть:
-        /// Находится самый громкий пик в файле, и громкость подгоняется так,
-        /// чтобы этот пик был на уровне 80% от технического максимума формата файла.
-        /// </remarks>
-        public void PlayWithNormalization(string filePath)
-        {
-            // Освобождение текущих ресурсов
-            if (outputDevice != null)
-            {
-                outputDevice.PlaybackStopped -= OnPlaybackStopped;
-                outputDevice.Stop();
-                outputDevice.Dispose();
-                outputDevice = null;
-            }
-
-            if (audioFile != null)
-            {
-                audioFile.Dispose();
-                audioFile = null;
-            }
-
-            currentFilePath = null;
-
-            if (!File.Exists(filePath))
-            {
-                Debug.WriteLine($"Файл не найден! Путь: {filePath}");
-                return;
-            }
-
-            try
-            {
-                audioFile = CreateReader(filePath);
-                _currentRmsDb = _loudness?.GetOrAnalyze(filePath);
-                _normalizedVolume = CalcGain();
-
-                // Цепочка: файл → под формат устройства → нормализация → лимитер → громкость пользователя
-                ISampleProvider source = audioFile.ToSampleProvider();
-                gainProvider = new VolumeSampleProvider(source) { Volume = _normalizedVolume };
-                var limiter = new LimiterSampleProvider(gainProvider);
-                var spectrum = new SpectrumSampleProvider(limiter, _spectrum);
-                volumeProvider = new VolumeSampleProvider(spectrum) { Volume = _userVolume };
-
-                outputDevice = CreateOutputDevice(volumeProvider);
-                outputDevice.PlaybackStopped += OnPlaybackStopped;
-                outputDevice.Play();
-                currentFilePath = filePath;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Ошибка воспроизведения: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// Создаёт подходящий для формата файла аудио-ридер. Для .ogg используется VorbisWaveReader,
-        /// для остальных поддерживаемых форматов — AudioFileReader.
-        /// </summary>
-        /// <param name="filePath">Путь к аудиофайлу.</param>
-        /// <returns>Готовый к воспроизведению WaveStream.</returns>
-        public static WaveStream CreateReader(string filePath)
-        {
-            string ext = Path.GetExtension(filePath).ToLowerInvariant();
-
-            if (SoundFileExtensions.Contains(ext))
-            {
-                return new SoundFileReader(filePath);
-            }
-
-            return new AudioFileReader(filePath);
-        }
-
-        /// <summary>
-        /// Остановка воспроизведения без сброса позиции.
+        /// Ставит на паузу.
         /// </summary>
         public void Pause()
         {
-            if (outputDevice?.PlaybackState == PlaybackState.Playing)
-            {
-                outputDevice.Pause();
-            }
+            if (IsPlaying) _output!.Pause();
         }
 
         /// <summary>
-        /// Продолжение воспроизведения с текущей позиции.
+        /// Перематывает текущий трек. Позиция ограничивается его длиной.
         /// </summary>
-        public void Resume()
+        /// <param name="seconds">Позиция от начала трека в секундах.</param>
+        public void Seek(double seconds)
         {
-            if (outputDevice?.PlaybackState == PlaybackState.Paused)
-            {
-                outputDevice.Play();
-            }
+            if (_reader != null)
+                _reader.CurrentTime = TimeSpan.FromSeconds(Math.Clamp(seconds, 0, TotalDuration));
         }
 
         /// <summary>
-        /// Остановка воспроизведения и сброс позиции.
+        /// Запускает трек по номеру в библиотеке. Неверный индекс игнорируется.
         /// </summary>
-        public void Stop()
+        /// <param name="index">Индекс трека в библиотеке.</param>
+        public void PlayByIndex(int index)
         {
-            if (outputDevice != null)
-            {
-                outputDevice.PlaybackStopped -= OnPlaybackStopped;
-                outputDevice.Stop();
-                outputDevice.Dispose();
-                outputDevice = null;
-            }
-
-            if (audioFile != null)
-            {
-                audioFile.Dispose();
-                audioFile = null;
-            }
-
-            currentFilePath = null;
+            var tracks = _library.GetAllTracks();
+            if (index >= 0 && index < tracks.Count) PlayPath(tracks[index].FilePath);
         }
 
         /// <summary>
-        /// Обработчик остановки трека.
+        /// Выбирает трек, не начиная воспроизведение.
         /// </summary>
-        private void OnPlaybackStopped(object? sender, StoppedEventArgs e)
+        public void SelectTrack(int index)
         {
-            if (e.Exception != null)
+            var tracks = _library.GetAllTracks();
+            if (index >= 0 && index < tracks.Count) _currentPath = tracks[index].FilePath;
+        }
+
+        /// <summary>
+        /// Запуск следующего трека.
+        /// </summary>
+        public void PlayNext()
+        {
+            var order = GetOrder();
+            if (order.Count == 0) return;
+
+            // сначала ручная очередь, потом автоматический порядок
+            string? next = TakeFromUserQueue();
+            if (next == null)
             {
-                Debug.WriteLine($"Ошибка воспроизведения: {e.Exception.Message}");
-                return;
+                if (_mode == PlaybackMode.Shuffle)
+                {
+                    next = TakeFromBag(order);
+                }
+                else
+                {
+                    int current = _currentPath == null ? -1 : order.IndexOf(_currentPath);
+                    next = order[(current + 1) % order.Count];
+                }
             }
-            TrackEnded?.Invoke();
+
+            PlayPath(next);
+        }
+
+        /// <summary>
+        /// Трек доиграл сам: повторяет его при включённом repeat, иначе играет следующий.
+        /// </summary>
+        public void PlayAfterTrackEnd()
+        {
+            if (_repeatOne && _currentPath != null && Exists(_currentPath)) Start(_currentPath);
+            else PlayNext();
+        }
+
+        /// <summary>
+        /// Запуск предыдущего трека.
+        /// </summary>
+        public void PlayPrevious()
+        {
+            var order = GetOrder();
+            if (order.Count == 0) return;
+
+            string? previous = null;
+            while (previous == null && _history.Count > 0)
+            {
+                if (Exists(_history[^1])) previous = _history[^1];
+                _history.RemoveAt(_history.Count - 1);
+            }
+
+            if (previous == null)
+            {
+                int current = _currentPath == null ? -1 : order.IndexOf(_currentPath);
+                previous = order[current <= 0 ? order.Count - 1 : current - 1];
+                if (!Exists(previous)) return;
+            }
+
+            PutBackToBag(_currentPath);
+            Start(previous);   // мимо PlayPath: уход "назад" не пишется в историю
+        }
+
+
+        // --- Очередь и история ---
+
+        /// <summary>
+        /// Добавить трек в очередь.
+        /// </summary>
+        /// <param name="path">Путь трека.</param>
+        public void AddToQueue(string path)
+        {
+            if (Exists(path)) _userQueue.Add(path);
+        }
+
+        /// <summary>
+        /// Ближайшие треки в порядке воспроизведения (без извлечения из мешка).
+        /// </summary>
+        public List<string> GetUpcomingPaths(int limit)
+        {
+            var result = _userQueue.Where(Exists).Take(limit).ToList();
+
+            var order = GetOrder();
+            int left = limit - result.Count;
+            if (left <= 0 || order.Count == 0) return result;
+
+            if (_mode == PlaybackMode.Shuffle)
+            {
+                EnsureBag(order);
+                result.AddRange(_bag!.Where(p => !_userQueue.Contains(p)).Take(left));
+            }
+            else
+            {
+                int current = _currentPath == null ? -1 : order.IndexOf(_currentPath);
+
+                // текущий трек в хвост не включается (кроме случая, когда он один в списке)
+                int count = Math.Min(left, Math.Max(order.Count - 1, 1));
+                for (int k = 1; k <= count; k++)
+                    result.Add(order[(current + k) % order.Count]);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Запуск трека из очереди.
+        /// </summary>
+        /// <param name="position">Позиция в очереди (0 = следующий трек).</param>
+        public void PlayFromQueue(int position)
+        {
+            if (position < 0) return;
+
+            var upcoming = GetUpcomingPaths(position + 1);
+            if (position >= upcoming.Count) return;
+
+            if (position < _userQueue.Count(Exists)) _userQueue.Remove(upcoming[position]);
+            PlayPath(upcoming[position]);
+        }
+
+        /// <summary>
+        /// История от недавних к старым, без удалённых файлов.
+        /// </summary>
+        public List<string> GetHistoryPaths() =>
+            _history.AsEnumerable().Reverse().Where(Exists).ToList();
+
+        /// <summary>
+        /// Запуск трека из истории.
+        /// </summary>
+        /// <param name="position">Позиция в истории (0 = самый недавний).</param>
+        public void PlayFromHistory(int position)
+        {
+            var visible = GetHistoryPaths();
+            if (position < 0 || position >= visible.Count) return;
+
+            string path = visible[position];
+            _history.RemoveAt(_history.LastIndexOf(path));
+            PlayPath(path);
+        }
+
+
+        // --- Порядок и режимы ---
+
+        /// <summary>
+        /// Порядок для "следующий"/"предыдущий" (плейлист, поиск, сортировка).
+        /// </summary>
+        /// <param name="orderedPaths">Список порядка.</param>
+        public void SetActiveOrder(List<string>? orderedPaths)
+        {
+            _activeOrder = orderedPaths;
+
+            // новый случайный круг
+            _played.Clear();
+            if (_currentPath != null) _played.Add(_currentPath);
+            _bag = null;
+        }
+
+        /// <summary>
+        /// Установка режима воспроизведения.
+        /// </summary>
+        /// <param name="mode">Режим воспроизведения.</param>
+        public void SetMode(PlaybackMode mode)
+        {
+            _mode = mode;
+            _bag = null;
+        }
+
+        /// <summary>
+        /// Включить/выключить повтор трека.
+        /// </summary>
+        public void ToggleRepeatOne() => _repeatOne = !_repeatOne;
+
+        /// <summary>
+        /// Обновляет все сохранённые пути после переименования файла.
+        /// </summary>
+        /// <param name="oldPath">Старый путь.</param>
+        /// <param name="newPath">Новый путь.</param>
+        public void RenameTrackPath(string oldPath, string newPath)
+        {
+            Replace(_userQueue);
+            Replace(_history);
+
+            if (_activeOrder != null) Replace(_activeOrder);
+            if (_bag != null) Replace(_bag);
+            if (_played.Remove(oldPath)) _played.Add(newPath);
+            if (_currentPath == oldPath) _currentPath = newPath;
+
+            void Replace(List<string> list)
+            {
+                for (int i = 0; i < list.Count; i++)
+                    if (list[i] == oldPath) list[i] = newPath;
+            }
         }
 
 
         // --- Громкость ---
 
         /// <summary>
-        /// Получение громкости от 0.0 до 1.0
+        /// Громкость пользователя от 0.0 до 1.0.
         /// </summary>
-        public float Volume
-        {
-            get => _userVolume;
-            set => _userVolume = Math.Clamp(value, 0.0f, 1.0f);
-        }
-
-        /// <summary>
-        /// Устанвока громкости воспроизведения.
-        /// </summary>
-        /// <param name="volume">Число от 0.0 до 1.0 .</param>
         public void SetVolume(float volume)
         {
-            // Ограничение диапазона от 0.0 до 1.0
-            Volume = volume;
-            ApplyUserVolume();
+            _volume = Math.Clamp(volume, 0f, 1f);
+            if (_userGain != null) _userGain.Volume = _volume;
         }
 
         /// <summary>
-        /// Применить пользовательскую громкость к текущему треку
+        /// Включение/выключение нормализации треков.
         /// </summary>
-        public void ApplyUserVolume()
+        /// <param name="enabled">Вкл или выкл нормализацию.</param>
+        public void SetNormalizationEnabled(bool enabled)
         {
-            if (volumeProvider != null)
-                volumeProvider.Volume = _userVolume;
-        }
-
-
-        // --- Нормализация, режимы громкости, вывод ---
-
-        /// <summary>
-        /// Передаёт плееру кэш громкости треков, из которого берутся данные для нормализации.
-        /// </summary>
-        /// <param name="cache">Кэш с заранее посчитанной громкостью треков.</param>
-        public void SetLoudnessCache(LoudnessCache cache) => _loudness = cache;
-
-        /// <summary>
-        /// Вычисляет множитель усиления для текущего трека, чтобы его громкость
-        /// приблизилась к целевой (зависит от выбранного режима громкости).
-        /// Усиление ограничено диапазоном от -12 до +9 дБ.
-        /// </summary>
-        /// <returns>
-        /// Линейный множитель громкости. Равен 1, если нормализация выключена
-        /// или громкость текущего трека неизвестна.
-        /// </returns>
-        private float CalcGain()
-        {
-            if (!_normalizationEnabled || _currentRmsDb == null) return 1f;
-            double db = Math.Clamp(_targetRmsDb - _currentRmsDb.Value, -12.0, 9.0);
-
-            return (float)Math.Pow(10, db / 20.0);
+            _normalizationEnabled = enabled;
+            ApplyGain();
         }
 
         /// <summary>
-        /// Пересчитывает усиление нормализации и сразу применяет его к играющему треку.
-        /// Вызывается при смене режима громкости или включении/выключении нормализации.
+        /// Установка громкости.
         /// </summary>
-        private void RecalcGain()
-        {
-            _normalizedVolume = CalcGain();
-            if (gainProvider != null) gainProvider.Volume = _normalizedVolume;
-        }
-
-        /// <summary>
-        /// Устанавливает режим громкости, то есть целевой уровень, к которому подтягиваются все треки.
-        /// Изменение применяется сразу, в том числе к играющему треку.
-        /// </summary>
-        /// <param name="mode">
-        /// Режим: "loud" (громко), "normal" (нормально) или "quiet" (тихо). Регистр не учитывается.
-        /// Любое другое значение трактуется как "normal".
-        /// </param>
+        /// <param name="mode">"loud", "quiet", иначе "normal". Регистр не учитывается.</param>
         public void SetLoudnessMode(string mode)
         {
             _targetRmsDb = mode.ToLowerInvariant() switch
@@ -297,99 +343,118 @@ namespace SPleer
                 "quiet" => -20.0,
                 _ => -16.0
             };
-
-            RecalcGain();
+            ApplyGain();
         }
 
         /// <summary>
-        /// Создаёт и инициализирует устройство вывода звука (WASAPI, при ошибке — запасной WaveOut).
-        /// Воспроизведение не запускается, для этого нужно вызвать Play у результата.
+        /// Множитель нормализации, ограничен диапазоном от -12 до +9 дБ.
         /// </summary>
-        /// <param name="provider">Цепочка обработки звука, которую нужно воспроизвести.</param>
-        /// <returns>Инициализированное устройство вывода, готовое к воспроизведению.</returns>
-        private static IWavePlayer CreateOutputDevice(ISampleProvider provider)
+        private float CalcGain()
         {
-            try
+            if (!_normalizationEnabled || _currentRmsDb == null) return 1f;
+
+            double db = Math.Clamp(_targetRmsDb - _currentRmsDb.Value, -12.0, 9.0);
+            return (float)Math.Pow(10, db / 20.0);
+        }
+
+        /// <summary>
+        /// Применяет усиление нормализации к загруженному треку.
+        /// </summary>
+        private void ApplyGain()
+        {
+            if (_gain != null) _gain.Volume = CalcGain();
+        }
+
+
+        // --- Внутреннее: треки и мешок ---
+
+        /// <summary>
+        /// Проверяет, есть ли трек в библиотеке.
+        /// </summary>
+        /// <param name="path">Путь к файлу трека.</param>
+        /// <returns>true, если трек найден.</returns>
+        private bool Exists(string path) => _library.IndexOfPath(path) != -1;
+
+        /// <summary>
+        /// Порядок переключения треков: из запущенного списка или всей библиотеки.
+        /// </summary>
+        /// <returns>Пути только существующих треков.</returns>
+        private List<string> GetOrder()
+        {
+            var tracks = _library.GetAllTracks();
+            var library = tracks.Where(t => !t.IsDuplicate).Select(t => t.FilePath).ToList();
+            if (_activeOrder == null) return library;
+
+            var existing = tracks.Select(t => t.FilePath).ToHashSet();
+            var order = _activeOrder.Where(existing.Contains).ToList();
+            return order.Count > 0 ? order : library;
+        }
+
+        /// <summary>
+        /// Играет трек и запоминает предыдущий в истории.
+        /// </summary>
+        private void PlayPath(string path)
+        {
+            if (!Exists(path)) return;
+
+            if (_currentPath != null && _currentPath != path)
             {
-                var player = new WasapiPlayerBuilder().Build();
-                player.Init(provider.ToWaveProvider());
-
-                return player;
+                _history.Add(_currentPath);
+                if (_history.Count > HistoryLimit) _history.RemoveAt(0);
             }
-            catch (Exception ex)
+
+            Start(path);
+        }
+
+        /// <summary>
+        /// Делает трек текущим и начинает воспроизведение. Историю не меняет.
+        /// </summary>
+        /// <param name="path">Путь к файлу трека.</param>
+        private void Start(string path)
+        {
+            _currentPath = path;
+            _played.Add(path);
+            Load(path);
+        }
+
+        /// <summary>
+        /// Извлекает следующий трек из ручной очереди, пропуская отсутствующие.
+        /// </summary>
+        /// <returns>Путь к треку или null, если очередь пуста.</returns>
+        private string? TakeFromUserQueue()
+        {
+            while (_userQueue.Count > 0)
             {
-                Debug.WriteLine($"WASAPI недоступен, используем WaveOut: {ex.Message}");
-
-                var waveOut = new WaveOut();
-                waveOut.Init(provider);
-
-                return waveOut;
+                string path = _userQueue[0];
+                _userQueue.RemoveAt(0);
+                if (Exists(path)) return path;
             }
-        }
-
-
-        // --- Навигация по трекам ---
-
-        /// <summary>
-        /// Установить ссылку на MusicLibrary.
-        /// </summary>
-        /// <param name="library"></param>
-        public void SetMusicLibrary(MusicLibrary library)
-        {
-            _musicLibrary = library;
+            return null;
         }
 
         /// <summary>
-        /// Начинает новый круг: забывает проигранные треки (кроме текущего) и сбрасывает мешок.
+        /// Чистит мешок от лишнего, а если он опустел, собирает заново.
         /// </summary>
-        private void ResetCircle()
+        /// <param name="order">Мешок с треками.</param>
+        private void EnsureBag(List<string> order)
         {
-            _played.Clear();
-
-            if (_currentTrackPath != null)
-            {
-                _played.Add(_currentTrackPath);
-            }
-
-            _bag = null;
-        }
-
-        /// <summary>
-        /// Перемешивание списка (Фишер-Йетс).
-        /// </summary>
-        private static void Shuffle(List<string> list)
-        {
-            for (int i = list.Count - 1; i > 0; i--)
-            {
-                int j = Random.Shared.Next(i + 1);
-                (list[i], list[j]) = (list[j], list[i]);
-            }
-        }
-
-        /// <summary>
-        /// Гарантирует, что в мешке есть треки: чистит его от лишнего, а если он пуст, собирает заново.
-        /// </summary>
-        private void EnsureBag(List<string> orderPaths)
-        {
-            var orderSet = orderPaths.ToHashSet();
-
-            // Очистка
+            var orderSet = order.ToHashSet();
             _bag?.RemoveAll(p => _played.Contains(p) || !orderSet.Contains(p));
             if (_bag is { Count: > 0 }) return;
 
-            var pool = orderPaths.Where(p => !_played.Contains(p)).ToList();
+            var pool = order.Where(p => !_played.Contains(p)).ToList();
 
             bool newCircle = pool.Count == 0;
             if (newCircle)
             {
-                // Все прослушаны: новый круг, в него входят все треки
                 _played.Clear();
-                pool = orderPaths.ToList();
+                pool = order.ToList();
             }
 
             Shuffle(pool);
 
-            if (newCircle && pool.Count > 1 && pool[0] == _currentTrackPath)
+            // новый круг не должен начинаться с только что сыгранного трека
+            if (newCircle && pool.Count > 1 && pool[0] == _currentPath)
             {
                 int j = Random.Shared.Next(1, pool.Count);
                 (pool[0], pool[j]) = (pool[j], pool[0]);
@@ -399,387 +464,160 @@ namespace SPleer
         }
 
         /// <summary>
-        /// Берёт следующий трек из мешка.
+        /// Взятие следубщего трека из мешка.
         /// </summary>
-        private string TakeFromBag(List<string> orderPaths)
+        /// <param name="order">Мешок с треками.</param>
+        /// <returns>Путь трека.</returns>
+        private string TakeFromBag(List<string> order)
         {
-            EnsureBag(orderPaths);
+            EnsureBag(order);
 
-            if (_bag!.Count == 0) return orderPaths[0];
-
-            string next = _bag[0];
+            string next = _bag![0];
             _bag.RemoveAt(0);
-
             return next;
         }
 
         /// <summary>
-        /// Возвращает трек, с которого ушли кнопкой "Назад", в начало мешка,
-        /// чтобы "Следующий" вернул его обратно, а не выбрал случайный.
+        /// Возвращает трек, с которого ушли "назад", в начало мешка.
         /// </summary>
+        /// <param name="path">Путь трека.</param>
         private void PutBackToBag(string? path)
         {
-            if (path == null || _currentMode != PlaybackMode.Shuffle) return;
+            if (path == null || _mode != PlaybackMode.Shuffle) return;
 
             _played.Remove(path);
-            _bag ??= new List<string>();
-            _bag.Insert(0, path);
+            (_bag ??= new()).Insert(0, path);
         }
 
         /// <summary>
-        /// Добавляет трек в очередь вручную. Такие треки играют раньше автоматической очереди.
+        /// Перемешивание Фишера-Йетса.
         /// </summary>
-        public void AddToQueue(string path)
+        /// <param name="list">Список треков.</param>
+        private static void Shuffle(List<string> list)
         {
-            if (_musicLibrary == null || _musicLibrary.IndexOfPath(path) == -1) return;
-            _userQueue.Add(path);
-        }
-
-        /// <summary>
-        /// Берёт следующий трек из ручной очереди, пропуская файлы, которых уже нет в библиотеке.
-        /// </summary>
-        private string? TakeFromUserQueue()
-        {
-            while (_userQueue.Count > 0)
+            for (int i = list.Count - 1; i > 0; i--)
             {
-                string path = _userQueue[0];
-                _userQueue.RemoveAt(0);
-
-                if (_musicLibrary!.IndexOfPath(path) != -1) return path;
+                int j = Random.Shared.Next(i + 1);
+                (list[i], list[j]) = (list[j], list[i]);
             }
-            return null;
         }
 
-        /// <summary>
-        /// Пути ближайших треков в том порядке, в котором они будут играть (без извлечения из мешка).
-        /// </summary>
-        /// <param name="limit">Сколько треков вернуть максимум.</param>
-        public List<string> GetUpcomingPaths(int limit)
-        {
-            var result = new List<string>();
-            if (_musicLibrary == null || limit <= 0) return result;
 
-            // Сначала очередь, добавленная вручную
-            result.AddRange(_userQueue.Take(limit));
-            int left = limit - result.Count;
-            if (left <= 0) return result;
-
-            var allTracks = _musicLibrary.GetAllTracks();
-            if (allTracks.Count == 0) return result;
-
-            List<string> orderPaths = _activeOrder ?? allTracks.Select(t => t.FilePath).ToList();
-            if (orderPaths.Count == 0) return result;
-
-            if (_currentMode == PlaybackMode.Shuffle)
-            {
-                EnsureBag(orderPaths);
-                // трек, уже стоящий в ручной очереди
-                result.AddRange(_bag!.Where(p => !_userQueue.Contains(p)).Take(left));
-            }
-            else
-            {
-                int current = _currentTrackPath != null ? orderPaths.IndexOf(_currentTrackPath) : -1;
-
-                // текущий трек в хвост не включается (кроме случая, когда он один в списке)
-                int count = Math.Min(left, Math.Max(orderPaths.Count - 1, 1));
-                for (int k = 1; k <= count; k++)
-                {
-                    result.Add(orderPaths[(current + k) % orderPaths.Count]);
-                }
-            }
-
-            return result;
-        }
+        // --- Внутреннее: аудио ---
 
         /// <summary>
-        /// Запускает трек из очереди по его позиции в списке ближайших треков.
+        /// Открывает аудиофайл подходящим декодером: ogg, flac, aiff и opus читает
+        /// SoundFileReader (библиотека sndfile.dll), остальные форматы AudioFileReader.
         /// </summary>
-        /// <param name="position">Позиция в очереди (0 = следующий трек).</param>
-        public void PlayFromQueue(int position)
-        {
-            if (_musicLibrary == null || position < 0) return;
-
-            var upcoming = GetUpcomingPaths(position + 1);
-            if (position >= upcoming.Count) return;
-
-            int index = _musicLibrary.IndexOfPath(upcoming[position]);
-            if (index == -1) return;
-
-            if (position < _userQueue.Count) _userQueue.RemoveAt(position);
-
-            PlayByIndex(index);
-        }
+        /// <param name="filePath">Путь к аудиофайлу.</param>
+        /// <returns>Поток декодированного звука.</returns>
+        public static WaveStream CreateReader(string filePath) =>
+            SoundFileExtensions.Contains(Path.GetExtension(filePath).ToLowerInvariant())
+                ? new SoundFileReader(filePath)
+                : new AudioFileReader(filePath);
 
         /// <summary>
-        /// Воспроизвести трек по индексу в списке.
+        /// Загружает трек, строит цепочку обработки звука и начинает воспроизведение.
         /// </summary>
-        /// <param name="index">Индекс трека, целое число.</param>
-        public void PlayByIndex(int index)
+        /// <param name="path">Путь к файлу трека.</param>
+        private void Load(string path)
         {
-            var tracks = _musicLibrary.GetAllTracks();
-            if (tracks.Count == 0 || index < 0 || index >= tracks.Count) return;
+            Release();
 
-            if (_currentTrackIndex >= 0 && _currentTrackIndex != index)
+            if (!File.Exists(path))
             {
-                PushHistory(_currentTrackIndex);
-            }
-
-            _currentTrackIndex = index;
-            _currentTrackPath = tracks[index].FilePath;
-            _played.Add(_currentTrackPath);
-            PlayWithNormalization(tracks[index].FilePath);
-            TrackChanged?.Invoke(index);
-        }
-
-        /// <summary>
-        /// Выбор следующего трека, в зависимости от режима
-        /// </summary>
-        public void PlayNext()
-        {
-            if (_musicLibrary == null) return;
-
-            var allTracks = _musicLibrary.GetAllTracks();
-            if (allTracks.Count == 0) return;
-
-            // порядок для навигации: явный (сортировка/поиск/плейлист) или порядок библиотеки
-            List<string> orderPaths = _activeOrder ?? allTracks.Select(t => t.FilePath).ToList();
-            if (orderPaths.Count == 0) return;
-
-            string? currentPath = _currentTrackIndex >= 0 ? allTracks[_currentTrackIndex].FilePath : null;
-
-            // повтор трека
-            if (_isRepeatOne && currentPath != null && orderPaths.Contains(currentPath))
-            {
-                PlayByIndex(_currentTrackIndex);
+                Debug.WriteLine($"Файл не найден: {path}");
                 return;
             }
 
-            // сначала то, что поставили в очередь вручную
-            string? nextPath = TakeFromUserQueue();
-
-            if (nextPath == null)
+            try
             {
-                if (_currentMode == PlaybackMode.Shuffle)
-                {
-                    nextPath = TakeFromBag(orderPaths);
-                }
-                else
-                {
-                    int currentOrderIndex = currentPath != null ? orderPaths.IndexOf(currentPath) : -1;
-                    int nextOrderIndex = (currentOrderIndex + 1) % orderPaths.Count;
-                    nextPath = orderPaths[nextOrderIndex];
-                }
+                _reader = CreateReader(path);
+                _currentRmsDb = _loudness.TryGet(path, out double rmsDb) ? rmsDb : null;
+
+                // файл → нормализация → лимитер → спектр → громкость пользователя
+                _gain = new VolumeSampleProvider(_reader.ToSampleProvider()) { Volume = CalcGain() };
+                var limiter = new LimiterSampleProvider(_gain);
+                var spectrum = new SpectrumSampleProvider(limiter, _spectrum);
+                _userGain = new VolumeSampleProvider(spectrum) { Volume = _volume };
+
+                _output = CreateOutputDevice(_userGain);
+                _output.PlaybackStopped += OnPlaybackStopped;
+                _output.Play();
+
+                if (_currentRmsDb == null) _ = AnalyzeCurrentAsync(path);
             }
-
-            int nextLibraryIndex = _musicLibrary.IndexOfPath(nextPath);
-            if (nextLibraryIndex == -1) return;
-
-            PlayByIndex(nextLibraryIndex);
-        }
-
-        /// <summary>
-        /// Предыдущий трек
-        /// </summary>
-        public void PlayPrevious()
-        {
-            if (_musicLibrary == null) return;
-
-            var allTracks = _musicLibrary.GetAllTracks();
-            if (allTracks.Count == 0) return;
-
-            // Трек, с которого уходим
-            string? leavingPath = _currentTrackIndex >= 0 && _currentTrackIndex < allTracks.Count
-                ? allTracks[_currentTrackIndex].FilePath
-                : null;
-
-            while (_history.Count > 0)
+            catch (Exception ex)
             {
-                int prevIndex = _history[^1];
-                _history.RemoveAt(_history.Count - 1);
-
-                if (prevIndex < 0 || prevIndex >= allTracks.Count) continue;   // индекс устарел
-
-                PutBackToBag(leavingPath);
-                _currentTrackIndex = prevIndex;
-                _currentTrackPath = allTracks[prevIndex].FilePath;
-                PlayWithNormalization(_currentTrackPath);
-
-                return;
-            }
-
-            List<string> orderPaths = _activeOrder ?? allTracks.Select(t => t.FilePath).ToList();
-            if (orderPaths.Count == 0) return;
-
-            string? currentPath = _currentTrackIndex >= 0 ? allTracks[_currentTrackIndex].FilePath : null;
-            int currentOrderIndex = currentPath != null ? orderPaths.IndexOf(currentPath) : 0;
-            int prevOrderIndex = currentOrderIndex <= 0 ? orderPaths.Count - 1 : currentOrderIndex - 1;
-
-            int prevLibraryIndex = _musicLibrary.IndexOfPath(orderPaths[prevOrderIndex]);
-            if (prevLibraryIndex == -1) return;
-
-            PutBackToBag(leavingPath);
-            _currentTrackIndex = prevLibraryIndex;
-            _currentTrackPath = allTracks[prevLibraryIndex].FilePath;
-            PlayWithNormalization(_currentTrackPath);
-        }
-
-        /// <summary>
-        /// Добавляет трек в историю, ограничивая её размер.
-        /// </summary>
-        private void PushHistory(int index)
-        {
-            _history.Add(index);
-            if (_history.Count > HistoryLimit)
-            {
-                _history.RemoveAt(0);
+                Debug.WriteLine($"Ошибка воспроизведения: {ex.Message}");
+                Release();
             }
         }
 
         /// <summary>
-        /// Индексы треков из истории. Первый элемент = самый недавний.
+        /// Считает громкость в фоне и применяет её, если трек всё ещё играет.
         /// </summary>
-        public int[] GetHistoryIndices() => _history.AsEnumerable().Reverse().ToArray();
-
-        /// <summary>
-        /// Запускает трек из истории и убирает эту запись из истории.
-        /// </summary>
-        /// <param name="position">Позиция в истории (0 = самый недавний).</param>
-        public void PlayFromHistory(int position)
+        /// <param name="path">Путь к анализируемому треку.</param>
+        private async Task AnalyzeCurrentAsync(string path)
         {
-            if (_musicLibrary == null) return;
+            double? rmsDb = await Task.Run(() => _loudness.GetOrAnalyze(path));
+            if (_currentPath != path) return;
 
-            int i = _history.Count - 1 - position;
-            if (i < 0 || i >= _history.Count) return;
-
-            int index = _history[i];
-            _history.RemoveAt(i);
-
-            PlayByIndex(index);
+            _currentRmsDb = rmsDb;
+            ApplyGain();
         }
 
         /// <summary>
-        /// Запуск первого трека, если ничего не выбрано.
+        /// Освобождает устройство вывода и файл текущего трека.
         /// </summary>
-        public void PlayFirstIfNotPlaying()
+        private void Release()
         {
-            if (_currentTrackIndex < 0)
+            if (_output != null)
             {
-                PlayByIndex(0);
+                _output.PlaybackStopped -= OnPlaybackStopped;
+                _output.Stop();
+                _output.Dispose();
+                _output = null;
+            }
+
+            _reader?.Dispose();
+            _reader = null;
+            _gain = null;
+            _userGain = null;
+        }
+
+        /// <summary>
+        /// Создаёт устройство вывода: WASAPI, при ошибке запасной WaveOut.
+        /// </summary>
+        /// <param name="provider">Цепочка обработки звука.</param>
+        /// <returns>Инициализированное устройство, воспроизведение ещё не запущено.</returns>
+        private static IWavePlayer CreateOutputDevice(ISampleProvider provider)
+        {
+            try
+            {
+                var player = new WasapiPlayerBuilder().Build();
+                player.Init(provider.ToWaveProvider());
+                return player;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"WASAPI недоступен, используем WaveOut: {ex.Message}");
+
+                var waveOut = new WaveOut();
+                waveOut.Init(provider);
+                return waveOut;
             }
         }
 
         /// <summary>
-        /// Задаёт явный порядок треков для навигации "следующий"/"предыдущий".
-        /// Используется для плейлистов, результатов поиска и сортированного отображения.
-        /// Если null — навигация идёт по порядку самой библиотеки.
+        /// Вызывается, когда трек доиграл или вывод прервался из-за ошибки.
         /// </summary>
-        public void SetActiveOrder(List<string>? orderedPaths)
+        /// <param name="sender">Устройство вывода.</param>
+        /// <param name="e">Содержит ошибку, если остановка аварийная.</param>
+        private void OnPlaybackStopped(object? sender, StoppedEventArgs e)
         {
-            _activeOrder = orderedPaths;
-            ResetCircle();
-        }
-
-
-        // --- Режим/повтор ---
-
-        /// <summary>
-        /// Установить режим воспроизведения.
-        /// </summary>
-        /// <param name="mode">Выбранный режим воспроизведения.</param>
-        public void SetMode(PlaybackMode mode)
-        {
-            _currentMode = mode;
-            _bag = null;
-        }
-
-        /// <summary>
-        /// Получить текущий режим.
-        /// </summary>
-        /// <returns>Текущий режим воспроизведения, тип - PlaybackMode.</returns>
-        public PlaybackMode GetMode()
-        {
-            return _currentMode;
-        }
-
-        /// <summary>
-        /// Переключает режим повтора одного трека.
-        /// </summary>
-        public void ToggleRepeatOne()
-        {
-            _isRepeatOne = !_isRepeatOne;
-        }
-
-        /// <summary>
-        /// Возвращает, включён ли режим повтора одного трека.
-        /// </summary>
-        /// <returns>true, если повтор одного трека активен.</returns>
-        public bool IsRepeatOn()
-        {
-            return _isRepeatOne;
-        }
-
-
-        // --- Состояние текущего трека ---
-
-        /// <summary>
-        /// Получение индекса текущего трека.
-        /// </summary>
-        /// <returns>Индекс - целое число.</returns>
-        public int GetCurrentTrackIndex()
-        {
-            return _currentTrackIndex;
-        }
-
-        /// <summary>
-        /// Возвращает путь к файлу текущего воспроизводимого трека.
-        /// </summary>
-        /// <returns>Путь к файлу или null.</returns>
-        public string? GetCurrentTrackPath()
-        {
-            return _currentTrackPath;
-        }
-
-        /// <summary>
-        /// Выбирает трек, не начиная воспроизведение.
-        /// </summary>
-        /// <param name="index">Индекс трека в библиотеке.</param>
-        public void SetCurrentTrackIndex(int index)
-        {
-            var tracks = _musicLibrary?.GetAllTracks();
-            if (tracks == null || index < 0 || index >= tracks.Count) return;
-
-            _currentTrackIndex = index;
-            _currentTrackPath = tracks[index].FilePath;
-        }
-
-        /// <summary>
-        /// Пересчет _currentTrackIndex.
-        /// </summary>
-        public void SyncCurrentTrackIndex()
-        {
-            if (_currentTrackPath == null || _musicLibrary == null) return;
-            _currentTrackIndex = _musicLibrary.IndexOfPath(_currentTrackPath);
-        }
-
-        /// <summary>
-        /// Обновляет путь текущего трека после переименования файла на диске, если играл именно он.
-        /// </summary>
-        /// <param name="oldPath">Старый путь файла.</param>
-        /// <param name="newPath">Новый путь файла.</param>
-        public void RenameCurrentTrackPath(string oldPath, string newPath)
-        {
-            for (int i = 0; i < _userQueue.Count; i++)
-            {
-                if (_userQueue[i] == oldPath) _userQueue[i] = newPath;
-            }
-
-            if (_played.Remove(oldPath)) _played.Add(newPath);
-
-            if (_currentTrackPath == oldPath)
-            {
-                _currentTrackPath = newPath;
-                SyncCurrentTrackIndex();
-            }
+            if (e.Exception != null) Debug.WriteLine($"Ошибка воспроизведения: {e.Exception.Message}");
+            else TrackEnded?.Invoke();
         }
     }
 }

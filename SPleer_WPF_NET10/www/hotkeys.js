@@ -56,6 +56,7 @@ document.addEventListener('keydown', (e) => {
 
 	// отключение прокрутки страницы при пробеле
     e.preventDefault();
+    if (e.repeat && !hotkey.repeat) return;
 
     // фокус на кнопке или ползунке после клика не мешает пробелу и стрелкам
     const active = document.activeElement;

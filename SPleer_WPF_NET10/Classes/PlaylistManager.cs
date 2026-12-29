@@ -184,8 +184,6 @@ public class PlaylistManager
     /// <returns>Объект плейлиста или null.</returns>
     public Playlist? GetPlaylistById(int id) => _playlists.FirstOrDefault(p => p.Id == id);
 
-    public IReadOnlyList<Playlist> GetAllPlaylists() => _playlists;
-
     /// <summary>
     /// Возвращает список плейлистов вместе с актуальным количеством существующих треков в каждом.
     /// </summary>

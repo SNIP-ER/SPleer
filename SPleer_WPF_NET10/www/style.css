@@ -63,6 +63,9 @@
 
     --card-width: 220px;
     --resize: calc(6px / var(--ui-zoom, 1));
+
+    --active-filter: brightness(0) saturate(100%) invert(93%) sepia(18%) saturate(455%) hue-rotate(179deg) brightness(102%) contrast(101%);
+    --active-filter-light: brightness(0) saturate(100%) invert(21%) sepia(94%) saturate(1946%) hue-rotate(202deg) brightness(93%) contrast(103%);
 }
 
 [data-theme="light"] {
@@ -495,28 +498,6 @@ input[type="checkbox"]:focus {
     opacity: 70%;
 }
 
-#folders {
-    margin-top: 60px;
-}
-
-#folders-title {
-    padding-left: 10px;
-    color: var(--accent-faded);
-}
-
-#folders-title__line {
-    margin: 18px 0;
-    border: none;
-    border-top: 2px solid var(--accent-faded);
-}
-
-.folders-text {
-    font-family: 'Geist', sans-serif;
-    font-weight: 700;
-    font-size: 20px;
-    line-height: 24px;
-}
-
 .menu-item {
     position: relative;
     display: flex;
@@ -568,22 +549,6 @@ input[type="checkbox"]:focus {
 .menu-item.control_blue:hover::before {
     background-color: var(--accent-light);
     transition: background-color 0.1s;
-}
-
-.menu-item .nav-title {
-    color: var(--text-secondary);
-}
-
-.menu-item:hover .nav-title {
-    color: var(--text-muted);
-}
-
-.menu-item.control_blue .nav-title {
-    color: var(--accent);
-}
-
-.menu-item.control_blue:hover .nav-title {
-    color: var(--accent-light);
 }
 
 .nav-title {
@@ -686,6 +651,7 @@ input[type="checkbox"]:focus {
     text-overflow: ellipsis;
 }
 
+.folder-item__rename,
 .folder-item__remove {
     display: flex;
     flex-shrink: 0;
@@ -697,8 +663,7 @@ input[type="checkbox"]:focus {
     height: 12px;
 }
 
-.folder-item:hover .folder-item__remove,
-.folder-item:focus-within .folder-item__remove {
+.folder-item:is(:hover, :focus-within) :is(.folder-item__rename, .folder-item__remove) {
     visibility: visible;
 }
 
@@ -707,22 +672,11 @@ input[type="checkbox"]:focus {
     opacity: 0.4;
 }
 
-.folder-item__rename {
-    display: flex;
-    flex-shrink: 0;
-    visibility: hidden;
-}
-
 .folder-item__rename-icon {
     width: 12px;
     height: 12px;
     background-color: var(--text-secondary);
     -webkit-mask: url('Image/pensil.svg') center / contain no-repeat;
-}
-
-.folder-item:hover .folder-item__rename,
-.folder-item:focus-within .folder-item__rename {
-    visibility: visible;
 }
 
 .folder-item__name[contenteditable='true'] {
@@ -998,7 +952,8 @@ input[type="checkbox"]:focus {
     background-color: var(--bg-row-hover);
 }
 
-.library__cover {
+.library__cover,
+.queue__cover-img {
     width: 40px;
     height: 40px;
     margin-right: 10px;
@@ -1066,16 +1021,6 @@ input[type="checkbox"]:focus {
     overflow: hidden;
     margin-left: 6px;
     border-radius: 4px;
-}
-
-.queue__cover-img {
-    width: 40px;
-    height: 40px;
-    margin-right: 10px;
-    object-fit: cover;
-    vertical-align: middle;
-    border-radius: 4px;
-    box-shadow: 0 4px 6px -1px var(--shadow-light), 0 2px 4px -2px var(--shadow-light);
 }
 
 .queue__info {
@@ -1537,11 +1482,11 @@ input[type="checkbox"]:focus {
 }
 
 .playlist__buttons--toggle.active img {
-    filter: brightness(0) saturate(100%) invert(93%) sepia(18%) saturate(455%) hue-rotate(179deg) brightness(102%) contrast(101%);
+    filter: var(--active-filter);
 }
 
 [data-theme="light"] .playlist__buttons--toggle.active img {
-    filter: brightness(0) saturate(100%) invert(21%) sepia(94%) saturate(1946%) hue-rotate(202deg) brightness(93%) contrast(103%);
+    filter: var(--active-filter-light);
 }
 
 
@@ -2401,11 +2346,11 @@ input[type="checkbox"]:focus {
 }
 
 .icon-btn.active img {
-    filter: brightness(0) saturate(100%) invert(93%) sepia(18%) saturate(455%) hue-rotate(179deg) brightness(102%) contrast(101%);
+    filter: var(--active-filter);
 }
 
 [data-theme="light"] .icon-btn.active img {
-    filter: brightness(0) saturate(100%) invert(21%) sepia(94%) saturate(1946%) hue-rotate(202deg) brightness(93%) contrast(103%);
+    filter: var(--active-filter-light);
 }
 
 
@@ -2579,10 +2524,6 @@ input[type="checkbox"]:focus {
 /* ИЗМЕНЕНИЯ ПОД ПАРАМЕТРЫ ОКНА */
 #now-playing__info {
     transition: transform 0.15s, padding-left 0.15s, width 0.15s, height 0.15s;
-}
-
-#now-playing__cover {
-    transition: margin-left 0.15s, width 0.15s, height 0.15s;
 }
 
 #margin_version {

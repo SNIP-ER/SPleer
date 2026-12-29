@@ -3,8 +3,8 @@
     private static int _nextId = 1;
 
     public int Id { get; set; }
-    public string Name { get; set; }
-    public string CoverPath { get; set; }
+    public string Name { get; set; } = "";
+    public string? CoverPath { get; set; }
     public List<string> TrackPaths { get; set; } = new List<string>();
 
 

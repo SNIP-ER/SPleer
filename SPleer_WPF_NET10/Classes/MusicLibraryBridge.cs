@@ -17,10 +17,15 @@ namespace SPleer
         private readonly LoudnessCache _loudness;
         private readonly PlaylistManager _playlistManager;
         private readonly SettingsManager _settingsManager;
-        private readonly Window _window;
+        private readonly MainWindow _window;
 
         public bool IsScanning() => _library.IsScanning;
 
+        [DllImport("user32.dll")]
+        private static extern int SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool ReleaseCapture();
 
 
         /// <summary>
@@ -38,7 +43,7 @@ namespace SPleer
             AudioPlayer player,
             LoudnessCache loudness,
             SettingsManager settings,
-            Window window)
+            MainWindow window)
         {
             _library = library;
             _playlistManager = playlists;
@@ -50,25 +55,24 @@ namespace SPleer
             var savedMode = _settingsManager.Get("playbackMode");
             if (savedMode != null) _audioPlayer.SetLoudnessMode(savedMode);
 
-            _library.LibraryChanged += () =>
+            // события библиотеки приходят из фонового потока
+            _library.LibraryChanged += () => OnUi(() =>
             {
-                _audioPlayer.SyncCurrentTrackIndex();
                 _ = _loudness.AnalyzeLibraryAsync(_library.GetAllTracks().Select(t => t.FilePath).ToList());
-
                 CallJs("onLibraryChanged()");
-            };
+            });
 
-            _library.TrackRenamed += (oldPath, newPath) =>
+            _library.TrackRenamed += (oldPath, newPath) => OnUi(() => Safe(() =>
             {
                 _playlistManager.RenameTrackPath(oldPath, newPath);
-                _audioPlayer.RenameCurrentTrackPath(oldPath, newPath);
-            };
+                _audioPlayer.RenameTrackPath(oldPath, newPath);
+            }));
 
-            _audioPlayer.TrackEnded += () => OnUi(() =>
+            _audioPlayer.TrackEnded += () => OnUi(() => Safe(() =>
             {
-                _audioPlayer.PlayNext();
-                CallJs($"onTrackAutoChanged({_audioPlayer.GetCurrentTrackIndex()})");
-            });
+                _audioPlayer.PlayAfterTrackEnd();
+                CallJs("syncPlayer()");
+            }));
         }
 
 
@@ -76,13 +80,6 @@ namespace SPleer
         /// <summary>
         /// Перетаскивание окна.
         /// </summary>
-        /// [DllImport("user32.dll")]
-        [DllImport("user32.dll")]
-        private static extern int SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
-
-        [DllImport("user32.dll")]
-        private static extern bool ReleaseCapture();
-
         public void StartDrag()
         {
             OnUi(() => {
@@ -166,17 +163,7 @@ namespace SPleer
         /// </summary>
         /// <param name="limit">Сколько треков вернуть максимум.</param>
         public string GetQueueJson(int limit) =>
-            Safe(() =>
-            {
-                var byPath = _library.GetAllTracks().ToDictionary(t => t.FilePath);
-
-                var queue = _audioPlayer.GetUpcomingPaths(limit)
-                    .Where(byPath.ContainsKey)
-                    .Select(p => byPath[p])
-                    .ToList();
-
-                return JsonSerializer.Serialize(queue);
-            }, "[]");
+            Safe(() => SerializeTracks(_audioPlayer.GetUpcomingPaths(limit)), "[]");
 
         /// <summary>
         /// Запустить трек из очереди.
@@ -190,18 +177,7 @@ namespace SPleer
         /// </summary>
         /// <param name="limit">Сколько треков вернуть максимум.</param>
         public string GetHistoryJson(int limit) =>
-            Safe(() =>
-            {
-                var all = _library.GetAllTracks();
-
-                var history = _audioPlayer.GetHistoryIndices()
-                    .Where(i => i >= 0 && i < all.Count)
-                    .Take(limit)
-                    .Select(i => all[i])
-                    .ToList();
-
-                return JsonSerializer.Serialize(history);
-            }, "[]");
+            Safe(() => SerializeTracks(_audioPlayer.GetHistoryPaths().Take(limit)), "[]");
 
         /// <summary>
         /// Запустить трек из истории (запись из истории удаляется).
@@ -209,24 +185,27 @@ namespace SPleer
         /// <param name="position">Позиция в истории (0 = самый недавний).</param>
         public void PlayFromHistory(int position) => Safe(() => _audioPlayer.PlayFromHistory(position));
 
+        /// <summary>
+        /// Треки по путям в заданном порядке; отсутствующие пропускаются.
+        /// </summary>
+        private string SerializeTracks(IEnumerable<string> paths)
+        {
+            var byPath = _library.GetAllTracks().ToDictionary(t => t.FilePath);
+            return JsonSerializer.Serialize(paths.Where(byPath.ContainsKey).Select(p => byPath[p]));
+        }
+
 
         // --- ВОСПРОИЗВЕДЕНИЕ ---
 
         /// <summary>
-        /// Начать воспроизвдение трека.
+        /// Начинает воспроизведение.
         /// </summary>
-        /// <param name="filePath">Путь к файлу.</param>
-        public void PlayTrack(string filePath) => Safe(() => _audioPlayer.PlayWithNormalization(filePath));
+        public void Play() => Safe(_audioPlayer.Play);
 
         /// <summary>
         /// Останавить воспроизведение без сброса позиции.
         /// </summary>
-        public void PauseTrack() => Safe(_audioPlayer.Pause);
-
-        /// <summary>
-        /// Продолжить воспроизведение с текущей позиции.
-        /// </summary>
-        public void ResumeTrack() => Safe(_audioPlayer.Resume);
+        public void Pause() => Safe(_audioPlayer.Pause);
 
         /// <summary>
         /// Определение текущего состояния плеера.
@@ -260,11 +239,6 @@ namespace SPleer
         public void PlayPrevious() => Safe(_audioPlayer.PlayPrevious);
 
         /// <summary>
-        /// Запуск первого, если ничего не выбрано.
-        /// </summary>
-        public void PlayFirstIfNotPlaying() => Safe(_audioPlayer.PlayFirstIfNotPlaying);
-
-        /// <summary>
         /// Включает или выключает нормализацию громкости.
         /// </summary>
         /// <param name="enabled">true — включить.</param>
@@ -274,13 +248,13 @@ namespace SPleer
         /// Возвращает путь к файлу текущего воспроизводимого трека.
         /// </summary>
         /// <returns>Путь к файлу или null, если ничего не играет.</returns>
-        public string? GetCurrentTrackPath() => _audioPlayer.GetCurrentTrackPath();
+        public string? GetCurrentTrackPath() => _audioPlayer.CurrentTrackPath;
 
         /// <summary>
         /// Устанавливает индекс текущего трека в аудиоплеере.
         /// </summary>
         /// <param name="index">Индекс трека.</param>
-        public void SetCurrentTrackIndex(int index) => _audioPlayer.SetCurrentTrackIndex(index);
+        public void SetCurrentTrackIndex(int index) => _audioPlayer.SelectTrack(index);
 
         /// <summary>
         /// Задаёт активный порядок треков для навигации (сортировка, поиск или плейлист).
@@ -310,12 +284,6 @@ namespace SPleer
         /// <param name="volume">Число от 0.0 до 1.0 .</param>
         public void SetVolume(float volume) => Safe(() => _audioPlayer.SetVolume(volume));
 
-        /// <summary>
-        /// Узнать уровень громкости.
-        /// </summary>
-        /// <returns>Число от 0.0 до 1.0 .</returns>
-        public float GetVolume() => _audioPlayer.Volume;
-
 
         // --- ПРОГРЕСС И ПЕРЕМОТКА ---
 
@@ -335,13 +303,7 @@ namespace SPleer
         /// Перемотка трека на указанную позицию.
         /// </summary>
         /// <param name="seconds">Секунда на которую нужно перемотать.</param>
-        public void SeekTo(double seconds)
-        {
-            if (_audioPlayer.AudioFile != null)
-            {
-                _audioPlayer.AudioFile.CurrentTime = TimeSpan.FromSeconds(seconds);
-            }
-        }
+        public void SeekTo(double seconds) => Safe(() => _audioPlayer.Seek(seconds));
 
 
         // --- РЕЖИМЫ ---
@@ -350,32 +312,19 @@ namespace SPleer
         /// Установить режим.
         /// </summary>
         /// <param name="mode">"sequential" или "shuffle".</param>
-        public void SetMode(string mode)
-        {
-            try { _audioPlayer.SetMode(mode == "shuffle" ? PlaybackMode.Shuffle : PlaybackMode.Sequential); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка SetMode: {ex.Message}"); }
-        }
-
-        /// <summary>
-        /// Получить текущий режим.
-        /// </summary>
-        /// <returns>Текущий режим, строка.</returns>
-        public string GetMode() => _audioPlayer.GetMode().ToString().ToLower();
+        public void SetMode(string mode) =>
+            _audioPlayer.SetMode(mode == "shuffle" ? PlaybackMode.Shuffle : PlaybackMode.Sequential);
 
         /// <summary>
         /// Получение индекса текущего трека.
         /// </summary>
         /// <returns>Индекс - целое число.</returns>
-        public int GetCurrentTrackIndex() => _audioPlayer.GetCurrentTrackIndex();
+        public int GetCurrentTrackIndex() => _audioPlayer.CurrentTrackIndex;
 
         /// <summary>
         /// Переключает режим повтора одного трека через аудиоплеер.
         /// </summary>
-        public void ToggleRepeatOne()
-        {
-            try { _audioPlayer.ToggleRepeatOne(); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка ToggleRepeatOne: {ex.Message}"); }
-        }
+        public void ToggleRepeatOne() => _audioPlayer.ToggleRepeatOne();
 
 
         // --- ПЛЕЙЛИСТЫ ---
@@ -397,13 +346,7 @@ namespace SPleer
         public string GetPlaylistTracksJson(int playlistId)
         {
             var playlist = _playlistManager.GetPlaylistById(playlistId);
-            if (playlist == null) return "[]";
-            var allTracks = _library.GetAllTracks();
-            var tracks = playlist.TrackPaths
-                .Select(path => allTracks.FirstOrDefault(t => t.FilePath == path))
-                .Where(t => t != null)
-                .ToList();
-            return JsonSerializer.Serialize(tracks);
+            return playlist == null ? "[]" : SerializeTracks(playlist.TrackPaths);
         }
 
         /// <summary>
@@ -460,55 +403,16 @@ namespace SPleer
             _playlistManager.GetFirstTrackCoverPath(playlistId);
 
         /// <summary>
-        /// Открывает системный диалог выбора файла для обложки плейлиста.
-        /// </summary>
-        /// <returns>Полный путь к выбранному файлу изображения или null,
-        /// если пользователь отменил выбор.</returns>
-        public string? PickCoverImage()
-        {
-            string? result = null;
-
-            _window.Dispatcher.Invoke(() =>
-            {
-                var dialog = new Microsoft.Win32.OpenFileDialog
-                {
-                    Filter = "Image files (*.jpg;*.jpeg;*.png)|*.jpg;*.jpeg;*.png",
-                    Title = "Select cover image"
-                };
-
-                result = dialog.ShowDialog() == true ? dialog.FileName : null;
-            });
-
-            return result;
-        }
-
-        /// <summary>
-        /// Устанавливает обложку плейлиста, копируя изображение в папку Covers.
-        /// </summary>
-        /// <param name="id">ID плейлиста.</param>
-        /// <param name="sourcePath">Путь к исходному файлу изображения на диске пользователя.</param>
-        public void SetPlaylistCover(int id, string sourcePath) =>
-            _playlistManager.SetPlaylistCover(id, sourcePath);
-
-        /// <summary>
         /// Удаление обложки плейлиста.
         /// </summary>
         /// <param name="id">ID плейлиста.</param>
-        public void RemovePlaylistCover(int id)
-        {
-            try { _playlistManager.RemovePlaylistCover(id); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка RemovePlaylistCover: {ex.Message}"); }
-        }
+        public void RemovePlaylistCover(int id) => Safe(() => _playlistManager.RemovePlaylistCover(id));
 
         /// <summary>
         /// Удаляет неиспользуемые файлы обложек.
         /// Вызывается при закрытии приложения.
         /// </summary>
-        public void CleanupOrphanedCovers()
-        {
-            try { _playlistManager.CleanupOrphanedCovers(); }
-            catch (Exception ex) { Debug.WriteLine($"Ошибка CleanupOrphanedCovers: {ex.Message}"); }
-        }
+        public void CleanupOrphanedCovers() => Safe(_playlistManager.CleanupOrphanedCovers);
 
         /// <summary>
         /// Проверяет существование файла по указанному пути.
@@ -520,6 +424,21 @@ namespace SPleer
             var full = ResolveCover(path);
             return full != null && File.Exists(full);
         }
+
+        /// <summary>Выбирает картинку и ставит её обложкой плейлиста.</summary>
+        /// <param name="playlistId">ID плейлиста.</param>
+        public void PickPlaylistCover(int playlistId) => OnUi(() => Safe(() =>
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "Image files (*.jpg;*.jpeg;*.png)|*.jpg;*.jpeg;*.png",
+                Title = "Select cover image"
+            };
+            if (dialog.ShowDialog(_window) != true) return;
+
+            _playlistManager.SetPlaylistCover(playlistId, dialog.FileName);
+            CallJs($"onPlaylistCoverChanged({playlistId})");
+        }));
 
         /// <summary>
         /// Возвращает время последнего изменения файла в виде Unix-таймстампа (миллисекунды).
@@ -542,17 +461,7 @@ namespace SPleer
         /// Режим громкости: "loud", "normal", "quiet".
         /// </summary>
         /// <param name="mode">Выбранный режим.</param>
-        public void SetLoudnessMode(string mode)
-        {
-            try
-            {
-                _audioPlayer.SetLoudnessMode(mode);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Ошибка SetLoudnessMode: {ex.Message}");
-            }
-        }
+        public void SetLoudnessMode(string mode) => _audioPlayer.SetLoudnessMode(mode);
 
         /// <summary>
         /// Устанавливает масштаб интерфейса.
@@ -561,7 +470,7 @@ namespace SPleer
         public void SetZoom(double factor)
         {
             factor = Math.Clamp(factor, 0.7, 1.3);
-            OnUi(() => (_window as MainWindow)?.ApplyZoom(factor));
+            OnUi(() => _window.ApplyZoom(factor));
         }
 
         /// <summary>
@@ -580,50 +489,14 @@ namespace SPleer
         {
             _settingsManager.Set(key, value);
 
-            if (key == "close_btn")
-            {
-                _window.Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (_window is MainWindow main) main.SetCloseAction(value);
-                }));
-            }
-
-            if (key == "theme")
-            {
-                OnUi(() => (_window as MainWindow)?.ApplyThemeBackground(value));
-            }
+            if (key == "close_btn") OnUi(() => _window.SetCloseAction(value));
+            if (key == "theme") OnUi(() => _window.ApplyThemeBackground(value));
         }
 
         /// <summary>
         /// Принимает из JS переведённые подписи пунктов меню трея.
         /// </summary>
-        public void SetTrayStrings(string open, string exit)
-        {
-            _window.Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (_window is MainWindow main) main.SetTrayStrings(open, exit);
-            }));
-        }
-
-        /// <summary>
-        /// Открывает системный диалог выбора папки.
-        /// </summary>
-        /// <returns>Выбранный путь к папке, или null, если пользователь отменил выбор.</returns>
-        public string? PickFolder()
-        {
-            string? result = null;
-
-            _window.Dispatcher.Invoke(() =>
-            {
-                var dialog = new Microsoft.Win32.OpenFolderDialog { 
-                    Title = "Select music folder" 
-                };
-
-                result = dialog.ShowDialog() == true ? dialog.FolderName : null;
-            });
-
-            return result;
-        }
+        public void SetTrayStrings(string open, string exit) => OnUi(() => _window.SetTrayStrings(open, exit));
 
         /// <summary>
         /// Получение путей папок с музыкой из JSON.
@@ -638,17 +511,16 @@ namespace SPleer
             })), "[]");
 
         /// <summary>
-        /// Добавление папки с музыкой.
+        /// Выбирает папку и добавляет её в библиотеку.
         /// </summary>
-        /// <param name="path">Путь к папке с музыкой.</param>
-        /// <returns>true - удачно, иначе false.</returns>
-        public bool AddMusicFolder(string path) => Safe(() =>
+        public void PickMusicFolder() => OnUi(() => Safe(() =>
         {
-            if (!_library.AddFolder(path)) return false;
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Select music folder" };
+            if (dialog.ShowDialog(_window) != true || !_library.AddFolder(dialog.FolderName)) return;
 
             _settingsManager.SetMusicFolders(_library.Folders);
-            return true;
-        }, false);
+            CallJs("onFolderAdded()");
+        }));
 
         /// <summary>
         /// Удаление папки с музыкой.

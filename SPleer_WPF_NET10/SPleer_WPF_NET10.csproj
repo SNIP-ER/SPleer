@@ -36,10 +36,4 @@
       </None>
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Update="Classes\AppPaths.cs">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Compile>
-  </ItemGroup>
-
 </Project>

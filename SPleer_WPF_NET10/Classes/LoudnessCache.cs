@@ -96,16 +96,21 @@ namespace SPleer
 
             return Task.Run(() =>
             {
-                bool changed = false;
+                int unsaved = 0;
 
                 foreach (var path in paths)
                 {
                     if (version != Volatile.Read(ref _analysisVersion)) break;
-                    if (TryGet(path, out _)) continue;
-                    if (Analyze(path) != null) changed = true;
+                    if (TryGet(path, out _) || Analyze(path) == null) continue;
+
+                    if (++unsaved == 20)
+                    {
+                        Save();
+                        unsaved = 0;
+                    }
                 }
 
-                if (changed) Save();
+                if (unsaved > 0) Save();
             });
         }
 

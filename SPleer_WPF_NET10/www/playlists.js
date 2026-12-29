@@ -1,23 +1,21 @@
+let playlistSearchDebounceTimer = null;
+let cachedPopupPlaylists = [];
+let cachedPopupCurrentTrackPath = null;
+let popupRenderSeq = 0;
+
 /**
  * Показ содержимого плейлиста.
  * @async
  */
-async function openPlaylist(id, name, count, coverPath, duration) {
+async function openPlaylist(id) {
     currentPlaylistId = id;
-    currentPlaylistData = { id, name, count, coverPath, duration };
     
-    const tracksJson = await bridge.GetPlaylistTracksJson(id);
-    const tracks = JSON.parse(tracksJson);
+    const playlist = JSON.parse(await bridge.GetPlaylistsJson()).find(p => p.Id === id);
+    if (!playlist) return;
 
-    count = tracks.length;
-    currentPlaylistData.count = count;
-
-    const totalDuration = formatTotalDuration(tracks);
-    const coverSrc = coverPath && count > 0
-    ? coverUrl(coverPath)
-    : (tracks.length > 0
-        ? getTrackCoverSrc(tracks[0])
-        : 'https://splayer.web/Image/no-cover.svg');
+    const tracks = JSON.parse(await bridge.GetPlaylistTracksJson(id));
+    const coverSrc = await getPlaylistCoverSrc(playlist);
+    const shuffleClass = document.getElementById('btn-shuffle').classList.contains('active') ? ' active' : '';
 
     const container = document.getElementById('open-playlist-content');
     container.innerHTML = ''
@@ -29,18 +27,18 @@ async function openPlaylist(id, name, count, coverPath, duration) {
             <div class='playlist__header--cover cursor-pointer'><img src='${coverSrc}'></div>
 
             <div class='playlist__header--title'>
-                <div class='marquee cursor-pointer playlist__header--text' contenteditable='true' onblur='renamePlaylist(${id}, this.textContent)'>${escapeHtml(name)}</div>
+                <div class='marquee cursor-pointer playlist__header--text' contenteditable='true' onblur='renamePlaylist(${id}, this.textContent)'>${escapeHtml(playlist.Name)}</div>
 
                 <div class='playlist__header--info'>
-                    <div class='playlist__info--text'>${t('playlist.tracks', { count })}</div>
+                    <div class='playlist__info--text'>${t('playlist.tracks', { count: tracks.length })}</div>
                     <div class='separator'></div>
-                    <div class='playlist__info--text'>${totalDuration}</div>
+                    <div class='playlist__info--text'>${formatTotalDuration(tracks)}</div>
                 </div>
 
                 <div class='playlist__buttons'>
                     <div class='cursor-pointer playlist-play playlist__buttons--play'role="button" tabindex="0" onclick="playPlaylist()"><div class='playlist__icon playlist__play'></div><span class='playlist__buttons--label'>${t('playlist.play')}</span></div>
                     <div class='cursor-pointer playlist-pause playlist__buttons--play' role="button" tabindex="0" onclick="pause()"><div class='playlist__icon playlist__pause'></div><span class='playlist__buttons--label'>${t('playlist.stop')}</span></div>
-                    <div class='cursor-pointer playlist__buttons--toggle' role="button" tabindex="0" onclick="toggleMode()"><img src='Image/toggle.svg'></div>
+                    <div class='cursor-pointer playlist__buttons--toggle ${shuffleClass}' role="button" tabindex="0" onclick="toggleMode()"><img src='Image/toggle.svg'></div>
                     <div class='cursor-pointer playlist__buttons--toggle special' role="button" tabindex="0" onclick="deletePlaylist(${id})"><img src='Image/recycleBin.svg'></div>
                 </div>
             </div>
@@ -58,23 +56,7 @@ async function openPlaylist(id, name, count, coverPath, duration) {
     `;
     container.appendChild(title);
 
-    const coverElement = document.querySelector('.playlist__header--cover');
-    if (coverElement) {
-        coverElement.addEventListener('click', async (e) => {
-            if (e.target.closest('.playlist__header--cover-remove')) return;
-
-            const filePath = await bridge.PickCoverImage();
-            if (filePath) {
-                await bridge.SetPlaylistCover(id, filePath);
-                const newCoverPath = `Covers/playlist_${id}.${filePath.split('.').pop()}`;
-
-                currentPlaylistData.coverPath = newCoverPath; // обновляем общее состояние
-                await refreshPlaylistCoverUI(coverElement, { Id: id, CoverPath: newCoverPath });
-            }
-        });
-
-        await refreshPlaylistCoverUI(coverElement, { Id: id, CoverPath: coverPath });
-    }
+    initPlaylistCover(container.querySelector('.playlist__header--cover'), playlist);
 
     const titleElement = document.querySelector('.playlist__header--text');
     if (titleElement) {
@@ -132,6 +114,7 @@ function renderPlaylistRows(tracks, playlistId) {
 
     body.innerHTML = '';
 
+    const order = tracks.map(t => t.FilePath);
     tracks.forEach((track, index) => {
         const coverSrc = getTrackCoverSrc(track);
 
@@ -152,7 +135,7 @@ function renderPlaylistRows(tracks, playlistId) {
             <div class='cursor-pointer popup-item__check playlist__remove-btn'><img src='Image/check.svg'></div>
             <div class='playlist--library__text playlist--library__text--time'>${track.DurationFormatted}</div>
         `;
-        row.addEventListener('click', () => playByPath(track.FilePath));
+        row.addEventListener('click', () => playByPath(track.FilePath, order));
         row.querySelector('.playlist--library__queue-btn')
             .addEventListener('click', (e) => onQueueButtonClick(e, track.FilePath));
         row.querySelector('.playlist__remove-btn').addEventListener('click', (e) => {
@@ -171,17 +154,7 @@ function renderPlaylistRows(tracks, playlistId) {
  * @returns {string} Отформатированная длительность.
  */
 function formatTotalDuration(tracks) {
-    let totalSeconds = 0;
-
-    tracks.forEach(track => {
-        const parts = track.Duration.split(':');
-        if (parts.length === 3) {
-            totalSeconds += parseInt(parts[0]) * 3600 + parseInt(parts[1]) * 60 + parseInt(parts[2]);
-        } else if (parts.length === 2) {
-            totalSeconds += parseInt(parts[0]) * 60 + parseInt(parts[1]);
-        }
-    });
-
+    const totalSeconds = tracks.reduce((sum, t) => sum + t.DurationSeconds, 0);
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
 
@@ -243,34 +216,32 @@ async function getPlaylistCoverSrc(playlist) {
 }
 
 /**
- * Обновляет изображение обложки и видимость кнопки удаления по актуальным данным плейлиста.
+ * Клик по обложке меняет картинку; корзина возвращает обложку первого трека.
  * @param {HTMLElement} coverElement - Контейнер обложки плейлиста.
  * @param {PlaylistData} playlist - Актуальный объект плейлиста.
+ */
+function initPlaylistCover(coverElement, playlist) {
+    coverElement.addEventListener('click', () => bridge.PickPlaylistCover(playlist.Id));
+
+    if (!playlist.CoverPath) return;
+
+    const removeBtn = document.createElement('div');
+    removeBtn.className = 'playlist__header--cover-remove';
+    removeBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await bridge.RemovePlaylistCover(playlist.Id);
+        await openPlaylist(playlist.Id);
+    });
+    coverElement.appendChild(removeBtn);
+}
+
+/** 
+ * Вызывается из C# после выбора новой обложки. 
+ * @param {number} playlistId - ID плейлиста.
  * @async
  */
-async function refreshPlaylistCoverUI(coverElement, playlist) {
-    const src = await getPlaylistCoverSrc(playlist);
-    coverElement.querySelector('img').src = src;
-
-    let removeBtn = coverElement.querySelector('.playlist__header--cover-remove');
-    if (playlist.CoverPath) {
-        if (!removeBtn) {
-            removeBtn = document.createElement('div');
-            removeBtn.className = 'playlist__header--cover-remove';
-            removeBtn.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                await bridge.RemovePlaylistCover(playlist.Id);
-
-                currentPlaylistData.coverPath = null;
-                playlist.CoverPath = null;
-                await refreshPlaylistCoverUI(coverElement, playlist);
-            });
-
-            coverElement.appendChild(removeBtn);
-        }
-    } else {
-        removeBtn?.remove();
-    }
+async function onPlaylistCoverChanged(playlistId) {
+    if (currentPlaylistId === playlistId) await openPlaylist(playlistId);
 }
 
 /**
@@ -297,11 +268,6 @@ async function renamePlaylist(playlistId, newName) {
     if (!newName.trim()) return;
 
     await bridge.RenamePlaylist(playlistId, newName.trim());
-    
-    const titleElement = document.querySelector('#playlist__header--text');
-    if (titleElement) {
-        titleElement.textContent = newName.trim();
-    }
 }
 
 /**
@@ -329,16 +295,13 @@ async function addToPlaylist(playlistId) {
     openPlaylistsList();
     loadPlaylists();
 
-    if (currentPlaylistId === playlistId && currentPlaylistData) {
-        const d = currentPlaylistData;
-        await openPlaylist(d.id, d.name, d.count, d.coverPath, d.duration);
-    }
+    if (currentPlaylistId === playlistId) await openPlaylist(playlistId);
 }
 
 /**
  * Удаляет трек из выбранного плейлиста.
  * @param {number} playlistId - ID плейлиста.
- * @param {string} [trackPath] - Не используется, оставлен для обратной совместимости вызова.
+ * @param {string} trackPath - Путь трека.
  * @async
  */
 async function removeFromPlaylist(playlistId, trackPath) {
@@ -346,9 +309,7 @@ async function removeFromPlaylist(playlistId, trackPath) {
     if (!path) return;
 
     await bridge.RemoveTrackFromPlaylist(playlistId, path);
-    if (currentPlaylistId === playlistId && currentPlaylistData) {
-        openPlaylist(currentPlaylistData.id, currentPlaylistData.name, currentPlaylistData.count, currentPlaylistData.coverPath, currentPlaylistData.duration);
-    }
+    if (currentPlaylistId === playlistId) await openPlaylist(playlistId);
 
     const popup = document.getElementById('player__add-popup');
     if (!popup.classList.contains('u-hidden')) {
@@ -384,7 +345,7 @@ async function loadPlaylists() {
         container.appendChild(card);
 
         card.addEventListener('click', () => {
-            openPlaylist(playlist.Id, playlist.Name, playlist.ActiveTrackCount, playlist.CoverPath, '')
+            openPlaylist(playlist.Id);
             toggleTab(3);
         });
     });
@@ -426,42 +387,33 @@ async function openPlaylistsList() {
  * @async
  */
 async function renderPlaylistPopupItems(playlists) {
-    const listContainerAdded = document.getElementById('player__add-popup-list-added');
-    const listContainerOptions = document.getElementById('player__add-popup-list-options');
-    listContainerAdded.innerHTML = '';
-    listContainerOptions.innerHTML = '';
+    const seq = ++popupRenderSeq;
+    const added = [];
+    const options = [];
 
     for (const playlist of playlists) {
         const coverSrc = await getPlaylistCoverSrc(playlist);
+        const isAdded = !!cachedPopupCurrentTrackPath &&
+            await bridge.IsTrackInPlaylist(playlist.Id, cachedPopupCurrentTrackPath);
 
         const item = document.createElement('div');
-        item.className = 'popup-item scrollbar-thin';
-
-        let isAdded = false;
-        if (cachedPopupCurrentTrackPath) {
-            isAdded = await bridge.IsTrackInPlaylist(playlist.Id, cachedPopupCurrentTrackPath);
-        }
-
-        const actionDiv = isAdded
-            ? `<div class='cursor-pointer popup-item__check' onclick='removeFromPlaylist(${playlist.Id})'><img src='Image/check.svg'></div>`
-            : `<div class='cursor-pointer popup-item__add' onclick='addToPlaylist(${playlist.Id})'></div>`;
-
+        item.className = 'popup-item';
         item.innerHTML = `
             <div class='popup-item__container'>
                 <div class='popup-item__cover'><img src='${coverSrc}'></div>
                 <div class='marquee popup-item__name'>${escapeHtml(playlist.Name)}</div>
             </div>
-            ${actionDiv}
+            ${isAdded
+                ? `<div class='cursor-pointer popup-item__check' onclick='removeFromPlaylist(${playlist.Id})'><img src='Image/check.svg'></div>`
+                : `<div class='cursor-pointer popup-item__add' onclick='addToPlaylist(${playlist.Id})'></div>`}
         `;
-
-        if (isAdded == true) {
-            listContainerAdded.appendChild(item);
-        } 
-        else {
-            listContainerOptions.appendChild(item);
-        }
+        (isAdded ? added : options).push(item);
     }
 
+    if (seq !== popupRenderSeq) return;   // уже идёт более новая отрисовка
+
+    document.getElementById('player__add-popup-list-added').replaceChildren(...added);
+    document.getElementById('player__add-popup-list-options').replaceChildren(...options);
     activateMarquees(document.getElementById('player__add-popup-list'));
 }
 

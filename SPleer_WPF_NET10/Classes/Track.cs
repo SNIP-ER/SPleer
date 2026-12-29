@@ -8,16 +8,17 @@ public class Track
     public string FilePath { get; }
     // Папка библиотеки, из которой добавлен трек
     public string Folder { get; init; } = string.Empty;
-    public string CoverPath { get; }
+    public string? CoverPath { get; }
     public string Title { get; }
     public string Artist { get; }
     public string Album { get; }
     public string? Lyrics { get; }
     public TimeSpan Duration { get; }
+    // Копия файла, который уже есть в библиотеке
+    public bool IsDuplicate { get; set; }
 
     // Свойство для получения пути файла, не хранявшееся в памяти
-    public string FileName => Path.GetFileName(FilePath);
-    public string DurationFormatted => Duration.ToString(@"mm\:ss");
+    public string DurationFormatted => Duration.ToString(Duration.TotalHours >= 1 ? @"h\:mm\:ss" : @"mm\:ss");
     public double DurationSeconds => Duration.TotalSeconds;
 
 
@@ -28,7 +29,7 @@ public class Track
     /// <param name="title">Название песни.</param>
     /// <param name="artist">Автор(ы) песни.</param>
     /// <param name="duration">Продолжительность песни.</param>
-    public Track(string filePath, string coverPath, string title, string artist, string album, TimeSpan duration, string? lyrics)
+    public Track(string filePath, string? coverPath, string title, string artist, string album, TimeSpan duration, string? lyrics)
     {
         Id = _nextId++;
         FilePath = filePath;

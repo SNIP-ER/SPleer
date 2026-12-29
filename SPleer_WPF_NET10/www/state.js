@@ -13,7 +13,7 @@ const sortConfigs = {
         column: null,
         ascending: true,
         fetch: getCachedTracks,
-        render: renderLibraryRows,
+        render: tracks => renderLibraryRows(tracks),
     },
     playlist: {
         headerContainer: '.playlist--library__row--header',
@@ -41,7 +41,7 @@ const settingsSchema = [
         { value: 'wave', labelKey: 'settings.visualization.styleWave' },
         { value: 'ring', labelKey: 'settings.visualization.styleRing' },
         { value: 'off', labelKey: 'settings.visualization.styleOff' },
-    ], default: 'Threads' },
+    ], default: 'threads' },
 
     { key: 'scale', labelKey: 'settings.scale', type: 'select', options: [
         { value: '70', labelKey: '70%' },
@@ -83,40 +83,28 @@ const settingsSchema = [
 ];
 
 const languageCodes = { 'English': 'en', 'Russian': 'ru' };
+/** Мост к C# (MusicLibraryBridge), один объект на всё приложение. */
+const bridge = window.chrome.webview.hostObjects.musicLibrary
 
+
+// Кэш треков
+let cachedTracks = null;
+let tracksVersion = 0;
+let tracksFetchSeq = 0;
+let tracksFetchPromise = null;
+
+// Что сейчас выбрано и играет
+let lastTrackIndex = -1;
+let currentPlaylistId = null;
+let currentFolder = null;
+let lastActiveOrderJson;
+
+
+// Бегущая строка
+const marqueeObserved = new WeakSet();
 const marqueeResizeObserver = new ResizeObserver(entries => {
     checkMarqueeOverflowBatch(entries.map(e => e.target));
 });
-
-const marqueeObserved = new WeakSet();
-
-/**
- * Мост к C# (MusicLibraryBridge).
- * Один объект на всё приложение.
- */
-const bridge = window.chrome.webview.hostObjects.musicLibrary;
-
-
-let loadingIndicatorTimer = null;
-let loadingIndicatorVisible = false;
-let cachedTracks = null;
-let tracksVersion = 0;
-let libraryView = { key: null, paths: [] };
-let lastActiveOrderJson;
-let tracksFetchSeq = 0;
-let tracksFetchPromise = null;
-let updateInterval;
-let lastClickTime = 0;
-let playlistSearchDebounceTimer = null;
-let lastTrackIndex = -1;
-let currentPlayingPath = -1;
-let currentPlaylistId = null;
-let currentPlaylistData = null;
-let currentFolder = null;
-let isMaximized = false;
-let savedVolume = 40;
-let cachedPopupPlaylists = [];
-let cachedPopupCurrentTrackPath = null;
 
 
 /**
@@ -190,10 +178,11 @@ function getTrackCoverSrc(track) {
  * @returns {string} Отформатированное время.
  */
 function formatTime(seconds) {
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = String(Math.floor(seconds % 60)).padStart(2, '0');
 
-    return `${m}:${s.toString().padStart(2, '0')}`;
+    return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
 /**
@@ -224,10 +213,6 @@ function setText(el, text) {
         marqueeResizeObserver.observe(el);
     }
 
-    checkMarqueeOverflow(el);
-}
-
-function checkMarqueeOverflow(el) {
     checkMarqueeOverflowBatch([el]);
 }
 
@@ -302,62 +287,3 @@ async function applyActiveOrder(orderedPaths) {
     await bridge.SetActiveOrderJson(json);
     lastActiveOrderJson = json;
 }
-
-/**
- * Отрисовывает список треков библиотеки.
- * @param {Array<Object>} tracks - Массив треков для отображения.
- */
-function renderLibraryRows(tracks) {
-    const container = document.querySelector('#library__body');
-    container.innerHTML = '';
-
-    if (loadingIndicatorVisible) {
-        showLoadingIndicator();
-        return;
-    }
-
-    const libraryIndex = new Map((cachedTracks ?? []).map((t, i) => [t.FilePath, i]));
-    tracks.forEach((track, index) => {
-        const id = libraryIndex.get(track.FilePath);
-        const row = document.createElement('div');
-        const coverSrc = getTrackCoverSrc(track);
-
-        row.className = 'library__row';
-        row.id = `track-row-${id}`;
-        row.innerHTML = `
-            <div class='library__text library__text--cell library__col--number' id='track-number-${id}'>
-                <span class='library__number'>${index + 1}</span>
-                <img class='library__play-icon' src='Image/play.svg'>
-            </div>
-            <div class='library__text library__text--cell library__col--title'>
-                <img class='library__cover' src='${coverSrc}'>
-                <span class='marquee'>${escapeHtml(track.Title)}</span>
-            </div>
-            <div class='marquee library__text library__text--cell library__col--artist'>${escapeHtml(track.Artist)}</div>
-            <div class='marquee library__text library__text--cell library__col--album'>${escapeHtml(track.Album) || '—'}</div>
-            <div class='library__col--queue icon-btn cursor-pointer' data-i18n-tooltip="tooltip.addToQueue"><img src='Image/add-queue.svg'></div>
-            <div class='library__text library__text--time'>${track.DurationFormatted}</div>
-        `;
-        row.addEventListener('click', () => playByPath(track.FilePath));
-        row.querySelector('.library__col--queue').addEventListener('click', (e) => onQueueButtonClick(e, track.FilePath));
-        container.appendChild(row);
-    });
-
-    if (!cachedTracks?.length) {
-        document.getElementById('player__cover-img').classList.add('u-hidden');
-        document.getElementById('player__cover').classList.add('u-hidden');
-    }
-
-    addTrackHighlight(lastTrackIndex);
-    activateMarquees(document.getElementById('library__body'));
-}
-
-// Обработчик перемотки трека
-document.getElementById('time-progress').addEventListener('input', async (e) => {
-    const seconds = parseFloat(e.target.value);
-    const slider = document.getElementById('time-progress');
-    const percent = (seconds / slider.max) * 100;
-
-    await bridge.SeekTo(seconds);
-    slider.style.setProperty('--volume', `${percent}%`);
-});

@@ -1,3 +1,5 @@
+let lastClickTime = 0;
+
 /**
  * Откладывает функцию до момента, когда браузер уже отрисовал кадр.
  * Нужно, чтобы реакция интерфейса (подсветка меню) не ждала тяжёлой работы.
@@ -30,8 +32,8 @@ async function toggleControl(value) {
 }
 
 /**
- * 
- * @param {*} item 
+ * Подсвечивает выбранный пункт боковой панели (id или сам элемент).
+ * @param {string|HTMLElement} item - id пункта или сам элемент.
  */
 function highlightNav(item) {
     const active = typeof item === 'string' ? document.getElementById(item) : item;
