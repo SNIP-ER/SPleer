@@ -213,7 +213,7 @@ async function getPlaylistCoverSrc(playlist) {
     const firstTrackCover = await bridge.GetFirstTrackCoverPath(playlist.Id);
     if (firstTrackCover) return coverUrl(firstTrackCover);
 
-    return 'https://splayer.web/Image/no-cover.svg';
+    return 'Image/no-cover.svg';
 }
 
 /**

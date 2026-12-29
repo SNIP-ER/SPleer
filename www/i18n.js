@@ -6,7 +6,7 @@
  * @async
  */
 async function loadLanguage(lang) {
-    const response = await fetch(`https://splayer.web/lang/${lang}.json`);
+    const response = await fetch(`lang/${lang}.json`);
     translations = await response.json();
     applyTranslations();
     sendTrayStrings();

@@ -167,7 +167,7 @@ function coverUrl(path, version) {
  * @returns {string} URL изображения.
  */
 function getTrackCoverSrc(track) {
-    return track.CoverPath ? coverUrl(track.CoverPath) : 'https://splayer.web/Image/no-cover.svg';
+    return track.CoverPath ? coverUrl(track.CoverPath) : 'Image/no-cover.svg';
 }
 
 /**

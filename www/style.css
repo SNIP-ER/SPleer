@@ -123,7 +123,7 @@
 
 @font-face {
     font-family: 'Hanken Grotesk';
-    src: url('fonts/HankenGrotesk-Regular.ttf') format('truetype');
+    src: url('Fonts/HankenGrotesk-Regular.ttf') format('truetype');
     font-weight: 400;
     font-style: normal;
     font-display: optional;
@@ -131,7 +131,7 @@
 
 @font-face {
     font-family: 'Hanken Grotesk';
-    src: url('fonts/HankenGrotesk-Medium.ttf') format('truetype');
+    src: url('Fonts/HankenGrotesk-Medium.ttf') format('truetype');
     font-weight: 500;
     font-style: normal;
     font-display: optional;
@@ -139,7 +139,7 @@
 
 @font-face {
     font-family: 'Hanken Grotesk';
-    src: url('fonts/HankenGrotesk-SemiBold.ttf') format('truetype');
+    src: url('Fonts/HankenGrotesk-SemiBold.ttf') format('truetype');
     font-weight: 600;
     font-style: normal;
     font-display: optional;
@@ -147,7 +147,7 @@
 
 @font-face {
     font-family: 'Hanken Grotesk';
-    src: url('fonts/HankenGrotesk-Bold.ttf') format('truetype');
+    src: url('Fonts/HankenGrotesk-Bold.ttf') format('truetype');
     font-weight: 700;
     font-style: normal;
     font-display: optional;
@@ -155,7 +155,7 @@
 
 @font-face {
     font-family: 'Hanken Grotesk';
-    src: url('fonts/HankenGrotesk-ExtraBold.ttf') format('truetype');
+    src: url('Fonts/HankenGrotesk-ExtraBold.ttf') format('truetype');
     font-weight: 800;
     font-style: normal;
     font-display: optional;
@@ -163,7 +163,7 @@
 
 @font-face {
 	font-family: 'Geist';
-	src: url('fonts/Geist-Regular.ttf') format('truetype');
+	src: url('Fonts/Geist-Regular.ttf') format('truetype');
 	font-weight: 400;
 	font-style: normal;
     font-display: optional;
@@ -171,7 +171,7 @@
 
 @font-face {
 	font-family: 'Geist';
-	src: url('fonts/Geist-Medium.ttf') format('truetype');
+	src: url('Fonts/Geist-Medium.ttf') format('truetype');
 	font-weight: 500;
 	font-style: normal;
     font-display: optional;
@@ -179,7 +179,7 @@
 
 @font-face {
 	font-family: 'Geist';
-	src: url('fonts/Geist-SemiBold.ttf') format('truetype');
+	src: url('Fonts/Geist-SemiBold.ttf') format('truetype');
 	font-weight: 600;
 	font-style: normal;
     font-display: optional;
@@ -187,7 +187,7 @@
 
 @font-face {
 	font-family: 'Geist';
-	src: url('fonts/Geist-Bold.ttf') format('truetype');
+	src: url('Fonts/Geist-Bold.ttf') format('truetype');
 	font-weight: 700;
 	font-style: normal;
     font-display: optional;
@@ -195,7 +195,7 @@
 
 @font-face {
 	font-family: 'Inter';
-	src: url('fonts/Inter-Regular.ttf') format('truetype');
+	src: url('Fonts/Inter-Regular.ttf') format('truetype');
 	font-weight: 400;
 	font-style: normal;
     font-display: optional;
@@ -203,7 +203,7 @@
 
 @font-face {
 	font-family: 'Liberation Serif';
-	src: url('fonts/LiberationSerif-Regular.ttf') format('truetype');
+	src: url('Fonts/LiberationSerif-Regular.ttf') format('truetype');
 	font-weight: 400;
 	font-style: normal;
     font-display: optional;
@@ -211,7 +211,7 @@
 
 @font-face {
 	font-family: 'Liberation Serif';
-	src: url('fonts/LiberationSerif-Bold.ttf') format('truetype');
+	src: url('Fonts/LiberationSerif-Bold.ttf') format('truetype');
 	font-weight: 700;
 	font-style: normal;
     font-display: optional;
@@ -676,7 +676,7 @@ input[type="checkbox"]:focus {
     width: 12px;
     height: 12px;
     background-color: var(--text-secondary);
-    -webkit-mask: url('Image/pensil.svg') center / contain no-repeat;
+    -webkit-mask: url('Image/pencil.svg') center / contain no-repeat;
 }
 
 .folder-item__name[contenteditable='true'] {
@@ -877,7 +877,7 @@ input[type="checkbox"]:focus {
 
 .library__col--number {
     position: relative;
-    flex: 0 0 58.97px;
+    flex: 0 0 38.97px;
     width: 58.97px;
 }
 
@@ -1301,7 +1301,7 @@ input[type="checkbox"]:focus {
     transform: translate(-50%, -50%);
     width: 48px;
     height: 48px;
-    background-image: url('Image/pensil.svg');
+    background-image: url('Image/pencil.svg');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
