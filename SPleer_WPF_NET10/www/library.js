@@ -168,8 +168,17 @@ function searchTracks(query) {
     }, 200);
 }
 
+// Esc в поиске: очистить запрос и убрать фокус
+document.getElementById('search-input').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+
+    e.target.value = '';
+    e.target.blur();
+    searchTracks('');
+});
+
 /**
- * Сортирует треки в указанном представлении (библиотека или открытый плейлист).
+ * Переключает сортировку колонки: по возрастанию -> по убыванию -> исходный порядок.
  * @param {'library'|'playlist'} context - Какое представление сортируется.
  * @param {string} column - Поле: title, artist, album, duration.
  * @async
@@ -177,10 +186,13 @@ function searchTracks(query) {
 async function sortByColumn(context, column) {
     const config = sortConfigs[context];
 
-    if (config.column === column) {
-        config.ascending = !config.ascending;
-    } else {
+    if (config.column !== column) {
         config.column = column;
+        config.ascending = true;
+    } else if (config.ascending) {
+        config.ascending = false;
+    } else {
+        config.column = null;
         config.ascending = true;
     }
 
