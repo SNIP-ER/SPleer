@@ -141,15 +141,16 @@ async function onLibraryChanged() {
  * @async
  */
 async function showFirstTrackIfIdle() {
-    const isEmpty = (await getCachedTracks()).length === 0;
+    const tracks = await getCachedTracks();
+    const isEmpty = tracks.length === 0;
     document.getElementById('player__cover-img').classList.toggle('u-hidden', isEmpty);
     document.getElementById('player__cover').classList.toggle('u-hidden', isEmpty);
-
     if (isEmpty || await bridge.GetCurrentTrackPath()) return;
 
-    await bridge.SetCurrentTrackIndex(0);
-    await updateUIByIndex(0);
-    addTrackHighlight(0);
+    const first = tracks.findIndex(t => !t.IsDuplicate);
+    await bridge.SetCurrentTrackIndex(first);
+    await updateUIByIndex(first);
+    addTrackHighlight(first);
 }
 
 /**

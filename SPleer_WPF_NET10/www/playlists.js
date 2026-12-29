@@ -55,6 +55,7 @@ async function openPlaylist(id) {
         </div>
     `;
     container.appendChild(title);
+    updateSortIndicators(sortConfigs.playlist);
 
     initPlaylistCover(container.querySelector('.playlist__header--cover'), playlist);
 
