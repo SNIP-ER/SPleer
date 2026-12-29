@@ -77,8 +77,6 @@ const settingsSchema = [
     
     { key: 'normalization', labelKey: 'settings.volumeNormalization', type: 'toggle', default: true },
 
-    //{ key: 'notifications', label: 'Track change notifications', type: 'toggle', default: false },
-
     { key: 'cache', labelKey: 'settings.clearCover', type: 'action', action: 'clearCoverCache', buttonLabelKey: 'settings.clearCover.text' }
 ];
 

@@ -2544,7 +2544,6 @@ input[type="checkbox"]:focus {
                 opacity .18s, translate .18s, display .18s allow-discrete;
 }
 
-#now-playing__cover-img,
 #sidebar,
 .playlist__header--cover img {
     transition: width 0.15s, height 0.15s;

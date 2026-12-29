@@ -58,7 +58,7 @@
   "tooltip.prev": "Previous track",
   "tooltip.next": "Next track",
   "tooltip.play": "Listen",
-  "tooltip.pause": "Stop",
+  "tooltip.pause": "Pause",
   "tooltip.repeat": "Repeat: On",
   "tooltip.repeat.active": "Repeat: Off",
   "tooltip.mute": "Sound: Off",

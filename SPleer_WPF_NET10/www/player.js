@@ -104,17 +104,6 @@ async function flipTrack(param) {
 }
 
 /**
- * Обновляет интерфейс плеера данными текущего трека из C#.
- * @async
- */
-async function updateUIForCurrentTrack() {
-    const currentIndex = await bridge.GetCurrentTrackIndex();
-    if (currentIndex < 0) return;
-
-    await updateUIByIndex(currentIndex);
-}
-
-/**
  * Обновляет интерфейс плеера (обложка, название, артист, время) по индексу трека.
  * @param {number} index - Индекс трека.
  * @async
@@ -330,19 +319,6 @@ function startProgressUpdate() {
         slider.style.setProperty('--volume', `${percent}%`);
         document.querySelector('#player__time--elapsed').textContent = formatTime(current);
     }, 500);
-}
-
-/**
- * 
- * @param {int} index - 
- */
-async function onTrackAutoChanged(index) {
-    removeTrackHighlight(lastTrackIndex);
-    lastTrackIndex = index;
-    addTrackHighlight(index);
-    await updateUIByIndex(index);
-    showPauseButton();
-    startProgressUpdate();
 }
 
 /**
