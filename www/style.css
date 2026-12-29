@@ -221,6 +221,7 @@
 * {
 	margin: 0;
 	padding: 0;
+    -webkit-user-select: none;
 	user-select: none;
 }
 
@@ -237,6 +238,7 @@ img {
 }
 
 input, textarea {
+    -webkit-user-select: text;
     user-select: text;
 }
 
@@ -1749,7 +1751,7 @@ input[type="checkbox"]:focus {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 400px;
+    width: 403px;
     height: 300px;
     background-color: var(--bg-window);
     border-radius: 12px;
@@ -2389,18 +2391,11 @@ input[type="checkbox"]:focus {
     appearance: none;
 }
 
-#time-progress::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: var(--volume);
-    width: max(0%, calc(var(--hover) - var(--volume)));
-    background: var(--text-muted);
-    border-radius: 0 12px 12px 0;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.2s;
+#time-progress:hover {
+    background-image: linear-gradient(to right,
+        var(--accent), var(--accent-light) var(--volume),
+        var(--text-muted) var(--volume), var(--text-muted) max(var(--volume), var(--hover)),
+        var(--border-default) max(var(--volume), var(--hover)));
 }
 
 #time-progress::-webkit-slider-thumb {
@@ -2416,10 +2411,6 @@ input[type="checkbox"]:focus {
     width: 14px;
     height: 14px;
     background: var(--text-white);
-}
-
-#time-progress:hover::after {
-    opacity: 1;
 }
 
 
@@ -2454,42 +2445,11 @@ input[type="checkbox"]:focus {
     appearance: none;
 }
 
-#player__volume-slider::before {
-    content: '';
-    position: absolute;
-    inset: 8px 0;
-    border-radius: 12px;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.2s;
-    background: linear-gradient(
-        to right, 
-        var(--accent), 
-        var(--accent-light) var(--volume),
-        var(--border-default) var(--volume)
-        );
-}
-
-#player__volume-slider::after {
-    content: '';
-    position: absolute;
-    top: 8px;
-    bottom: 8px;
-    left: var(--volume);
-    width: max(0%, calc(var(--hover) - var(--volume)));
-    background: var(--text-muted);
-    border-radius: 0 12px 12px 0;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.2s;
-}
-
-#player__volume-slider:hover::before {
-    opacity: 1;
-}
-
-#player__volume-slider:hover::after {
-    opacity: 1;
+#player__volume-slider:hover {
+    background-image: linear-gradient(to right,
+        var(--accent), var(--accent-light) var(--volume),
+        var(--text-muted) var(--volume), var(--text-muted) max(var(--volume), var(--hover)),
+        var(--border-default) max(var(--volume), var(--hover)));
 }
 
 #player__volume-slider::-webkit-slider-thumb {
@@ -2643,7 +2603,7 @@ input[type="checkbox"]:focus {
 
 @media (max-width: 1025px) {
     #player__settings {
-        width: 342px;
+        width: 363px;
     }
     #now-playing__info {
         width: 326px;
