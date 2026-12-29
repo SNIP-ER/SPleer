@@ -108,7 +108,7 @@ namespace SPleer
 
                 var settings = _settings;
                 var library = new MusicLibrary(settings.GetMusicFolders());
-                var loudness = new LoudnessCache();
+                var loudness = new LoudnessCache(AudioPlayer.CreateReader);
                 var player = new AudioPlayer(library, loudness);
                 var playlists = new PlaylistManager(library);
 

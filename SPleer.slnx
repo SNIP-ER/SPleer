@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="SPleer.Core/SPleer.Core.csproj" />
   <Project Path="SPleer.Windows/SPleer.Windows.csproj" />
 </Solution>

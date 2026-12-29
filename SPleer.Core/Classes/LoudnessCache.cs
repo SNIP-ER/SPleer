@@ -15,12 +15,15 @@ namespace SPleer
     public class LoudnessCache
     {
         private readonly ConcurrentDictionary<string, LoudnessInfo> _items = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Func<string, NAudio.Wave.WaveStream> _createReader;
         private readonly string _filePath = AppPaths.LoudnessFile;
         private readonly object _saveLock = new();
         private int _analysisVersion;
 
-        public LoudnessCache()
+        public LoudnessCache(Func<string, NAudio.Wave.WaveStream> createReader)
         {
+            _createReader = createReader;
+
             try
             {
                 if (!File.Exists(_filePath)) return;
@@ -128,7 +131,7 @@ namespace SPleer
                 double sum = 0;
                 long count = 0;
 
-                using (var reader = AudioPlayer.CreateReader(path))
+                using (var reader = _createReader(path))
                 {
                     var sp = NAudio.Wave.WaveExtensionMethods.ToSampleProvider(reader);
                     var buf = new float[sp.WaveFormat.SampleRate * sp.WaveFormat.Channels];
