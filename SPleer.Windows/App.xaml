@@ -1,7 +1,7 @@
-﻿<Application x:Class="SPleer_WPF_NET10.App"
+﻿<Application x:Class="SPleer.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:SPleer_WPF_NET10"
+             xmlns:local="clr-namespace:SPleer"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
          

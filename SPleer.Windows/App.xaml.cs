@@ -1,7 +1,6 @@
-﻿using SPleer;
-using System.Windows;
+﻿using System.Windows;
 
-namespace SPleer_WPF_NET10
+namespace SPleer
 {
     /// <summary>
     /// Interaction logic for App.xaml
