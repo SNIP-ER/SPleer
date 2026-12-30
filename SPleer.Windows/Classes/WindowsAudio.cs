@@ -7,10 +7,7 @@ namespace SPleer;
 
 public class WindowsAudio : IAudioBackend
 {
-    // сюда перенесите из AudioPlayer:
-    // SoundFileExtensions, CreateReader и CreateOutputDevice
-
-    private readonly string[] SoundFileExtensions = { ".ogg", ".flac", ".aiff", ".aif", ".opus" };
+    private static readonly string[] SoundFileExtensions = { ".ogg", ".flac", ".aiff", ".aif", ".opus" };
 
     /// <summary>
     /// Открывает аудиофайл подходящим декодером: ogg, flac, aiff и opus читает
