@@ -15,10 +15,19 @@ public class WindowsAudio : IAudioBackend
     /// </summary>
     /// <param name="filePath">Путь к аудиофайлу.</param>
     /// <returns>Поток декодированного звука.</returns>
-    public WaveStream CreateReader(string filePath) =>
-        SoundFileExtensions.Contains(Path.GetExtension(filePath).ToLowerInvariant())
-            ? new SoundFileReader(filePath)
-            : new AudioFileReader(filePath);
+    public WaveStream CreateReader(string filePath)
+    {
+        if (!SoundFileExtensions.Contains(Path.GetExtension(filePath).ToLowerInvariant()))
+            return new AudioFileReader(filePath);
+
+        var data = new MemoryStream(File.ReadAllBytes(filePath));
+        try { return new SoundFileReader(data); }
+        catch (SoundFileException) when (filePath.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase))
+        {
+            // в контейнере первой может идти видеообложка
+            return new NAudio.Vorbis.VorbisWaveReader(filePath);
+        }
+    }
 
     /// <summary>
     /// Создаёт устройство вывода: WASAPI, при ошибке запасной WaveOut.
