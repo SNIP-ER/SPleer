@@ -158,7 +158,7 @@ function escapeHtml(str) {
  */
 function coverUrl(path, version) {
     const file = path.replace(/^Covers[\\/]/, '');
-    return `https://appfiles.local/${encodeURIComponent(file)}${version ? `?v=${version}` : ''}`;
+    return `${window.SPLEER_COVERS ?? 'https://appfiles.local/'}${encodeURIComponent(file)}${version ? `?v=${version}` : ''}`;
 }
 
 /**

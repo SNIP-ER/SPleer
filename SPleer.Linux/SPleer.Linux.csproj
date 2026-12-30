@@ -8,12 +8,18 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="NAudio.Alsa" Version="3.0.1" />
+    <PackageReference Include="NAudio.SoundFile" Version="3.0.1" />
     <PackageReference Include="PhotinoX" Version="5.10.0" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\www\**\*" Link="www\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="stub.js" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="bridge.js" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SPleer.Core\SPleer.Core.csproj" />
   </ItemGroup>
 
 </Project>
