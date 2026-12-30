@@ -1,16 +1,14 @@
-﻿using NAudio.SoundFile;
-using NAudio.Wave;
+﻿using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using System.Diagnostics;
-using System.IO;
 
 namespace SPleer
 {
     public class AudioPlayer
     {
         private const int HistoryLimit = 200;
-        private static readonly string[] SoundFileExtensions = { ".ogg", ".flac", ".aiff", ".aif", ".opus" };
 
+        private readonly IAudioBackend _backend;
         private readonly MusicLibrary _library;
         private readonly LoudnessCache _loudness;
         private readonly SpectrumAnalyzer _spectrum = new();
@@ -47,8 +45,9 @@ namespace SPleer
         /// </summary>
         /// <param name="library">Библиотека треков.</param>
         /// <param name="loudness">Громкость треков.</param>
-        public AudioPlayer(MusicLibrary library, LoudnessCache loudness)
+        public AudioPlayer(MusicLibrary library, LoudnessCache loudness, IAudioBackend backend)
         {
+            _backend = backend;
             _library = library;
             _loudness = loudness;
         }
@@ -506,17 +505,6 @@ namespace SPleer
         // --- Внутреннее: аудио ---
 
         /// <summary>
-        /// Открывает аудиофайл подходящим декодером: ogg, flac, aiff и opus читает
-        /// SoundFileReader (библиотека sndfile.dll), остальные форматы AudioFileReader.
-        /// </summary>
-        /// <param name="filePath">Путь к аудиофайлу.</param>
-        /// <returns>Поток декодированного звука.</returns>
-        public static WaveStream CreateReader(string filePath) =>
-            SoundFileExtensions.Contains(Path.GetExtension(filePath).ToLowerInvariant())
-                ? new SoundFileReader(filePath)
-                : new AudioFileReader(filePath);
-
-        /// <summary>
         /// Загружает трек, строит цепочку обработки звука и начинает воспроизведение.
         /// </summary>
         /// <param name="path">Путь к файлу трека.</param>
@@ -532,7 +520,7 @@ namespace SPleer
 
             try
             {
-                _reader = CreateReader(path);
+                _reader = _backend.CreateReader(path);
                 _currentRmsDb = _loudness.TryGet(path, out double rmsDb) ? rmsDb : null;
 
                 // файл → нормализация → лимитер → спектр → громкость пользователя
@@ -541,7 +529,7 @@ namespace SPleer
                 var spectrum = new SpectrumSampleProvider(limiter, _spectrum);
                 _userGain = new VolumeSampleProvider(spectrum) { Volume = _volume };
 
-                _output = CreateOutputDevice(_userGain);
+                _output = _backend.CreateOutput(_userGain);
                 _output.PlaybackStopped += OnPlaybackStopped;
                 _output.Play();
 
@@ -584,29 +572,6 @@ namespace SPleer
             _reader = null;
             _gain = null;
             _userGain = null;
-        }
-
-        /// <summary>
-        /// Создаёт устройство вывода: WASAPI, при ошибке запасной WaveOut.
-        /// </summary>
-        /// <param name="provider">Цепочка обработки звука.</param>
-        /// <returns>Инициализированное устройство, воспроизведение ещё не запущено.</returns>
-        private static IWavePlayer CreateOutputDevice(ISampleProvider provider)
-        {
-            try
-            {
-                var player = new WasapiPlayerBuilder().Build();
-                player.Init(provider.ToWaveProvider());
-                return player;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"WASAPI недоступен, используем WaveOut: {ex.Message}");
-
-                var waveOut = new WaveOut();
-                waveOut.Init(provider);
-                return waveOut;
-            }
         }
 
         /// <summary>
