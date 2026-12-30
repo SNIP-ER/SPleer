@@ -1,10 +1,7 @@
 ﻿using System.Diagnostics;
-using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using System.Windows;
-using System.Windows.Interop;
 
 namespace SPleer
 {
@@ -17,15 +14,9 @@ namespace SPleer
         private readonly LoudnessCache _loudness;
         private readonly PlaylistManager _playlistManager;
         private readonly SettingsManager _settingsManager;
-        private readonly MainWindow _window;
+        private readonly IWindowHost _window;
 
         public bool IsScanning() => _library.IsScanning;
-
-        [DllImport("user32.dll")]
-        private static extern int SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
-
-        [DllImport("user32.dll")]
-        private static extern bool ReleaseCapture();
 
 
         /// <summary>
@@ -43,7 +34,7 @@ namespace SPleer
             AudioPlayer player,
             LoudnessCache loudness,
             SettingsManager settings,
-            MainWindow window)
+            IWindowHost window)
         {
             _library = library;
             _playlistManager = playlists;
@@ -80,13 +71,7 @@ namespace SPleer
         /// <summary>
         /// Перетаскивание окна.
         /// </summary>
-        public void StartDrag()
-        {
-            OnUi(() => {
-                ReleaseCapture();
-                SendMessage(new WindowInteropHelper(_window).Handle, 0xA1, (IntPtr)0x2, IntPtr.Zero); 
-            });
-        }
+        public void StartDrag() => _window.StartDrag();
 
         /// <summary>
         /// Запускает изменение размера окна в указанном направлении.
@@ -94,59 +79,22 @@ namespace SPleer
         /// <param name="direction">
         /// Направление: "left", "right", "top", "bottom", "topleft", "topright", "bottomleft", "bottomright".
         /// </param>
-        public void StartResize(string direction)
-        {
-            int hitTest = direction switch
-            {
-                "left" => 1,
-                "right" => 2,
-                "top" => 3,
-                "topleft" => 4,
-                "topright" => 5,
-                "bottom" => 6,
-                "bottomleft" => 7,
-                "bottomright" => 8,
-                _ => 0
-            };
-            if (hitTest == 0) return;
-
-            OnUi(() => {
-                ReleaseCapture();
-                SendMessage(new WindowInteropHelper(_window).Handle, 0x112, (IntPtr)(0xF000 + hitTest), IntPtr.Zero);
-            });
-        }
+        public void StartResize(string direction) => _window.StartResize(direction);
 
         /// <summary>
         /// Свернуть окно.
         /// </summary>
-        public void MinimizeWindow()
-        {
-            _window.WindowState = WindowState.Minimized;
-        }
+        public void MinimizeWindow() => _window.Minimize();
 
         /// <summary>
         /// Развернуть/восстановить окно.
         /// </summary>
-        public void MaximizeRestoreWindow()
-        {
-            if (_window.WindowState == WindowState.Minimized)
-            {
-                _window.WindowState = WindowState.Normal;
-                return;
-            }
-
-            _window.WindowState = _window.WindowState == WindowState.Maximized
-                ? WindowState.Normal
-                : WindowState.Maximized;
-        }
+        public void MaximizeRestoreWindow() => _window.ToggleMaximize();
 
         /// <summary>
         /// Закрыть окно.
         /// </summary>
-        public void CloseWindow()
-        {
-            _window.Close();
-        }
+        public void CloseWindow() => _window.Close();
 
 
         // --- СПИСКИ ТРЕКОВ ---
@@ -429,14 +377,10 @@ namespace SPleer
         /// <param name="playlistId">ID плейлиста.</param>
         public void PickPlaylistCover(int playlistId) => OnUi(() => Safe(() =>
         {
-            var dialog = new Microsoft.Win32.OpenFileDialog
-            {
-                Filter = "Image files (*.jpg;*.jpeg;*.png)|*.jpg;*.jpeg;*.png",
-                Title = "Select cover image"
-            };
-            if (dialog.ShowDialog(_window) != true) return;
+            var file = _window.PickImageFile();
+            if (file == null) return;
 
-            _playlistManager.SetPlaylistCover(playlistId, dialog.FileName);
+            _playlistManager.SetPlaylistCover(playlistId, file);
             CallJs($"onPlaylistCoverChanged({playlistId})");
         }));
 
@@ -490,7 +434,7 @@ namespace SPleer
             _settingsManager.Set(key, value);
 
             if (key == "close_btn") OnUi(() => _window.SetCloseAction(value));
-            if (key == "theme") OnUi(() => _window.ApplyThemeBackground(value));
+            if (key == "theme") OnUi(() => _window.ApplyTheme(value));
         }
 
         /// <summary>
@@ -515,8 +459,8 @@ namespace SPleer
         /// </summary>
         public void PickMusicFolder() => OnUi(() => Safe(() =>
         {
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Select music folder" };
-            if (dialog.ShowDialog(_window) != true || !_library.AddFolder(dialog.FolderName)) return;
+            var folder = _window.PickFolder();
+            if (folder == null || !_library.AddFolder(folder)) return;
 
             _settingsManager.SetMusicFolders(_library.Folders);
             CallJs("onFolderAdded()");
@@ -579,12 +523,11 @@ namespace SPleer
         /// <summary>
         /// Выполняет действие в потоке интерфейса, не дожидаясь окончания.
         /// </summary>
-        private void OnUi(Action action) => _window.Dispatcher.BeginInvoke(action);
+        private void OnUi(Action action) => _window.Post(action);
 
         /// <summary>
         /// Вызывает JS-код на странице.
         /// </summary>
-        private void CallJs(string script) =>
-            OnUi(() => MainWindow.WebView?.CoreWebView2?.ExecuteScriptAsync(script));
+        private void CallJs(string script) => _window.RunScript(script);
     }
 }

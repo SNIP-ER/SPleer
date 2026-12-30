@@ -113,7 +113,7 @@ namespace SPleer
                 var player = new AudioPlayer(library, loudness, audio);
                 var playlists = new PlaylistManager(library);
 
-                _bridge = new MusicLibraryBridge(library, playlists, player, loudness, settings, this);
+                _bridge = new MusicLibraryBridge(library, playlists, player, loudness, settings, new WindowsHost(this));
                 webView21.CoreWebView2.AddHostObjectToScript("musicLibrary", _bridge);
 
                 webView21.CoreWebView2.Navigate("https://splayer.web/index.html");
