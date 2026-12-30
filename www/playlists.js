@@ -27,7 +27,7 @@ async function openPlaylist(id) {
             <div class='playlist__header--cover cursor-pointer'><img src='${coverSrc}'></div>
 
             <div class='playlist__header--title'>
-                <div class='marquee cursor-pointer playlist__header--text' contenteditable='true' onblur='renamePlaylist(${id}, this.textContent)'>${escapeHtml(playlist.Name)}</div>
+                <div class='marquee cursor-pointer playlist__header--text' contenteditable='true' onblur='getSelection().removeAllRanges(); renamePlaylist(${id}, this.textContent)'>${escapeHtml(playlist.Name)}</div>
 
                 <div class='playlist__header--info'>
                     <div class='playlist__info--text'>${t('playlist.tracks', { count: tracks.length })}</div>

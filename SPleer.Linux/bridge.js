@@ -2,6 +2,9 @@
 const pending = new Map();
 let nextId = 0;
 
+const style = document.head.appendChild(document.createElement('style'));
+style.textContent = `.window-btn--minimize, .window-btn--maximize, .window-btn--restore, .resize-handle { display: none !important; }`;
+
 window.external.receiveMessage(text => {
     const message = JSON.parse(text);
     if (message.script) return (0, eval)(message.script);
