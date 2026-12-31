@@ -1551,12 +1551,14 @@ input[type="checkbox"]:focus {
     background-color: var(--border-light);
     border-radius: 8px;
     box-shadow: 0 25px 50px -12px var(--shadow-medium), 0 0 64px var(--glow-blue);
+    transition: margin-left .15s, width .15s, height .15s, border-radius .3s;
 }
 
 #now-playing__cover-img {
     display: block;
     width: 350px;
     height: 350px;
+    transition: none;
 }
 
 #now-playing__info {
@@ -2552,7 +2554,7 @@ input[type="checkbox"]:focus {
     inset: 0;
     pointer-events: none;
     background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%),
-        rgb(255 255 255 / .2), transparent 40%);
+        rgba(255, 255, 255, 0.1), transparent 40%);
     opacity: 0;
     transition: opacity .2s;
 }
