@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SPleer
+Comment=Offline audio player
+Comment[ru]=Офлайн аудиоплеер
+Exec=spleer
+Icon=spleer
+Terminal=false
+Categories=AudioVideo;Audio;Player;
