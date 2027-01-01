@@ -969,7 +969,8 @@ input[type="checkbox"]:focus {
     transition: opacity 0.15s;
 }
 
-.library__play-icon {
+.library__play-icon,
+.library__pause-icon {
     position: absolute;
     top: 50%;
     left: 30%;
@@ -980,7 +981,8 @@ input[type="checkbox"]:focus {
     transition: opacity 0.15s;
 }
 
-[data-theme="light"] .library__play-icon {
+[data-theme="light"] .library__play-icon,
+[data-theme="light"] .library__pause-icon {
     filter: invert(1);
 }
 
@@ -1115,7 +1117,8 @@ input[type="checkbox"]:focus {
     position: relative;
 }
 
-.playlist--library__col--number .library__play-icon {
+.playlist--library__col--number .library__play-icon,
+.playlist--library__col--number .library__pause-icon {
     top: 45%;
     left: 20%;
     transform: translate(-50%, -50%);
@@ -1133,6 +1136,15 @@ input[type="checkbox"]:focus {
 .playlist--library__col--artist,
 .playlist--library__col--album {
     min-width: 0;
+}
+
+body.is-playing .library__number--active .library__play-icon {
+    display: none;
+}
+
+body.is-playing .library__row:hover .library__number--active .library__pause-icon,
+body.is-playing .playlist--library__row:hover .library__number--active .library__pause-icon {
+    opacity: 1;
 }
 
 

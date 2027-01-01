@@ -125,6 +125,7 @@ function renderPlaylistRows(tracks, playlistId) {
             <div class='playlist--library__text playlist--library__col--number' id='playlist-track-number-${index}'>
                 <span class='library__number'>${index + 1}</span>
                 <img class='library__play-icon' src='Image/play.svg'>
+                <img class='library__pause-icon' src='Image/pause.svg'>
             </div>
             <div class='playlist--library__text playlist--library__col--title'>
                     <img class='library__cover' src='${coverSrc}'>

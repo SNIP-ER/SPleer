@@ -279,6 +279,7 @@ function renderLibraryRows(tracks) {
             <div class='library__text library__text--cell library__col--number' id='track-number-${id}'>
                 <span class='library__number'>${index + 1}</span>
                 <img class='library__play-icon' src='Image/play.svg'>
+                <img class='library__pause-icon' src='Image/pause.svg'>
             </div>
             <div class='library__text library__text--cell library__col--title'>
                 <img class='library__cover' src='${coverSrc}'>

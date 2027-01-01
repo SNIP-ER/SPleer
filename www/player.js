@@ -331,6 +331,7 @@ initSliderHover(['player__volume-slider', 'time-progress']);
  * Показывает кнопку Play, скрывает Pause.
  */
 function showPlayButton() {
+    document.body.classList.remove('is-playing');
     document.querySelectorAll('.play').forEach(el => el.classList.remove('u-hidden'));
     document.querySelectorAll('.pause').forEach(el => el.classList.add('u-hidden'));
     updatePlaylistPlayButton();
@@ -341,6 +342,7 @@ function showPlayButton() {
  * Показывает кнопку Pause, скрывает Play.
  */
 function showPauseButton() {
+    document.body.classList.add('is-playing');
     document.querySelectorAll('.play').forEach(el => el.classList.add('u-hidden'));
     document.querySelectorAll('.pause').forEach(el => el.classList.remove('u-hidden'));
     updatePlaylistPlayButton();
