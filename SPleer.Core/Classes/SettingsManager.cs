@@ -1,6 +1,4 @@
-﻿using System.IO;
-
-public class SettingsManager
+﻿public class SettingsManager
 {
     private Dictionary<string, string> _settings = new();
     private readonly string _filePath;

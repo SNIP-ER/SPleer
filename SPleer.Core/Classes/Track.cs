@@ -1,6 +1,4 @@
-﻿using System.IO;
-
-public class Track
+﻿public class Track
 {
     private static int _nextId = 1;
 

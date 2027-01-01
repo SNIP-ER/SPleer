@@ -1,6 +1,4 @@
-﻿using System.IO;
-
-public static class AppPaths
+﻿public static class AppPaths
 {
     public static readonly string DataFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SPleer");
