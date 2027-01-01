@@ -59,12 +59,15 @@ async function pause() {
  * @param {string[]} [order] - Порядок списка, из которого запущен трек.
  * @async 
  */
-async function playByPath(filePath, order) {
+async function playByPath(filePath, order, context) {
     const index = (await getCachedTracks()).findIndex(t => t.FilePath === filePath);
     if (index === -1) return;
 
     if (await bridge.GetCurrentTrackPath() !== filePath) {
-        if (order) await applyActiveOrder(order);
+        if (order) {
+            await applyActiveOrder(order);
+            playingContext = context;
+        }
         await bridge.PlayByIndex(index);
     }
     else if (await bridge.GetPlayerState() === 1) await bridge.Pause();
@@ -86,6 +89,7 @@ async function playPlaylist() {
 
     const order = tracks.map(t => t.FilePath);
     await applyActiveOrder(order);
+    playingContext = `playlist:${currentPlaylistId}`;
 
     const current = await bridge.GetCurrentTrackPath();
     await playByPath(order.includes(current) ? current : order[0]);

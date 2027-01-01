@@ -5,6 +5,7 @@ let globalSearchQuery = '';
 let loadingIndicatorTimer = null;
 let loadingIndicatorVisible = false;
 let libraryView = { key: null, paths: [] };
+let playingContext = 'library';
 
 
 /**
@@ -99,6 +100,13 @@ async function refreshView(context) {
 
     if (context === 'library') libraryView = { key, paths };
 
+    // Если плеер играет по этому списку, сортировка и поиск меняют и порядок воспроизведения
+    const viewContext = context === 'library' ? 'library' : `playlist:${currentPlaylistId}`;
+    if (viewContext === playingContext && paths.length > 0) {
+        await applyActiveOrder(paths);
+        refreshQueuePopupIfOpen();
+    }
+
     config.render(tracks);
 
     if (context === 'playlist') {
@@ -124,7 +132,7 @@ async function onLibraryChanged() {
 
     await loadFolders();
     await refreshView('library');
-    
+
     lyricsPath = null;
     await showFirstTrackIfIdle();
 
@@ -281,7 +289,7 @@ function renderLibraryRows(tracks) {
             <div class='library__col--queue icon-btn cursor-pointer' data-i18n-tooltip="tooltip.addToQueue"><img src='Image/add-queue.svg'></div>
             <div class='library__text library__text--time'>${track.DurationFormatted}</div>
         `;
-        row.addEventListener('click', () => playByPath(track.FilePath, order));
+        row.addEventListener('click', () => playByPath(track.FilePath, order, 'library'));
         row.querySelector('.library__col--queue').addEventListener('click', (e) => onQueueButtonClick(e, track.FilePath));
         container.appendChild(row);
     });

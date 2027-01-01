@@ -136,7 +136,7 @@ function renderPlaylistRows(tracks, playlistId) {
             <div class='cursor-pointer popup-item__check playlist__remove-btn'><img src='Image/check.svg'></div>
             <div class='playlist--library__text playlist--library__text--time'>${track.DurationFormatted}</div>
         `;
-        row.addEventListener('click', () => playByPath(track.FilePath, order));
+        row.addEventListener('click', () => playByPath(track.FilePath, order, `playlist:${playlistId}`));
         row.querySelector('.playlist--library__queue-btn')
             .addEventListener('click', (e) => onQueueButtonClick(e, track.FilePath));
         row.querySelector('.playlist__remove-btn').addEventListener('click', (e) => {
