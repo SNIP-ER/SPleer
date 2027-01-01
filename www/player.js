@@ -8,6 +8,8 @@ let tooltipTimer = null;
 let volumeSaveDebounceTimer = null;
 let updateInterval;
 let savedVolume = 40;
+let lyricsPath = null;
+let lyricsTimer = null;
 
 /**
  * Приводит интерфейс к состоянию плеера: подсветка, данные трека, Play/Pause, прогресс.
@@ -126,20 +128,59 @@ async function updateUIByIndex(index) {
     document.querySelector('#player__time--total').textContent = track.DurationFormatted;
     setText(document.querySelector('#now-playing__title'), track.Title);
     setText(document.querySelector('#now-playing__artist'), track.Artist);
-    const lyricsEl = document.getElementById('now-playing__lyrics');
-    if (track.Lyrics) {
-        lyricsEl.textContent = track.Lyrics;
-        lyricsEl.classList.remove('u-hidden');
-    } else {
-        lyricsEl.textContent = '';
-        lyricsEl.classList.add('u-hidden');
-    }
+    await showLyrics(track.FilePath);
 
     coverImg.src = src;
     fullCoverImg.src = src;
 
     lastTrackIndex = index;
     refreshQueuePopupIfOpen();
+}
+
+/**
+ * Показывает текст трека и подсвечивает текущую строку, если есть таймкоды.
+ * @param {string} path - путь трека.
+ * @async
+ */
+async function showLyrics(path) {
+    if (path === lyricsPath) return; // пауза не сбрасывает прокрутку
+    lyricsPath = path;
+    clearInterval(lyricsTimer);
+
+    const box = document.getElementById('now-playing__lyrics');
+    box.replaceChildren();
+    box.classList.add('u-hidden');
+
+    const lyrics = JSON.parse(await bridge.GetLyricsJson(path));
+    if (path !== lyricsPath || !lyrics) return; // трек уже переключили
+
+    const rows = lyrics.Lines.map(line => {
+        const row = document.createElement('div');
+        row.textContent = line.Text || '\u00a0';
+        if (lyrics.IsSynced) row.onclick = () => bridge.SeekTo(line.Time);
+        return row;
+    });
+    box.append(...rows);
+    box.classList.toggle('synced', lyrics.IsSynced);
+    box.classList.remove('u-hidden');
+    box.scrollTop = 0;
+
+    if (!lyrics.IsSynced) return;
+
+    let active = -1;
+    lyricsTimer = setInterval(async () => {
+        const position = await bridge.GetCurrentPosition();
+        if (path !== lyricsPath) return;
+        const index = lyrics.Lines.findLastIndex(l => l.Time <= position + 0.2);
+        if (index === active) return;
+
+        rows[active]?.classList.remove('active');
+        active = index;
+        const row = rows[active];
+        if (!row) return;
+        row.classList.add('active');
+        box.scrollTo({ top: row.offsetTop - (box.clientHeight - row.clientHeight) / 2, behavior: 'smooth' });
+    }, 200);
 }
 
 /**

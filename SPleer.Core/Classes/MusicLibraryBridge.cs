@@ -223,6 +223,14 @@ namespace SPleer
         public void AddToQueue(string path) =>
             Safe(() => _audioPlayer.AddToQueue(path));
 
+        /// <summary>
+        /// Текст песни для показа в интерфейсе.
+        /// </summary>
+        /// <param name="path">Путь к аудиофайлу.</param>
+        /// <returns>JSON с текстом или "null".</returns>
+        public string GetLyricsJson(string path) =>
+            Safe(() => JsonSerializer.Serialize(LyricsReader.Load(path)), "null");
+
 
         // --- ГРОМКОСТЬ ---
 

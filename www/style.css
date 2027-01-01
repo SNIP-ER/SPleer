@@ -1588,6 +1588,7 @@ input[type="checkbox"]:focus {
 }
 
 #now-playing__lyrics {
+    position: relative;
     padding-top: 15px;
     white-space: pre-line;
     overflow-y: auto;
@@ -1605,6 +1606,16 @@ input[type="checkbox"]:focus {
         var(--black) 90%, 
         var(--grad-black) 95%, 
         transparent 100%);
+}
+
+#now-playing__lyrics.synced > div {
+    opacity: .4;
+    cursor: pointer;
+    transition: opacity .2s;
+}
+
+#now-playing__lyrics.synced > div.active {
+    opacity: 1;
 }
 
 

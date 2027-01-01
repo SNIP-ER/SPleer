@@ -170,6 +170,7 @@ public class MusicLibrary
                     watcher.Filters.Add($"*{ext}");
                 }
 
+                watcher.Filters.Add("*.lrc");
                 watcher.Changed += OnFolderChanged;
                 watcher.Created += OnFolderChanged;
                 watcher.Deleted += OnFolderChanged;
@@ -255,7 +256,7 @@ public class MusicLibrary
         foreach (var song in songs)
         {
             var originals = new List<Track>();
-            foreach (var track in song.OrderByDescending(t => t.Lyrics != null))
+            foreach (var track in song.OrderByDescending(t => t.HasLyrics))
             {
                 if (originals.Any(o => Math.Abs((o.Duration - track.Duration).TotalSeconds) <= 2))
                     track.IsDuplicate = true;
@@ -309,6 +310,12 @@ public class MusicLibrary
             .Where(f => SupportedExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
             .ToArray();
 
+        // имена .lrc без расширения; регистр не важен (song.mp3 и Song.LRC)
+        var lrcNames = Directory.EnumerateFiles(folder)
+            .Where(f => Path.GetExtension(f).Equals(".lrc", StringComparison.OrdinalIgnoreCase))
+            .Select(f => Path.GetFileNameWithoutExtension(f))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         foreach (string file in files)
         {
             // запущен более новый скан, выходим раньше
@@ -320,7 +327,8 @@ public class MusicLibrary
                 string tagTitle = tagFile.Tag.Title;
                 string tagArtist = tagFile.Tag.FirstPerformer;
                 string tagAlbum = tagFile.Tag.Album;
-                string? lyrics = string.IsNullOrWhiteSpace(tagFile.Tag.Lyrics) ? null : tagFile.Tag.Lyrics;
+                bool hasLyrics = !string.IsNullOrWhiteSpace(tagFile.Tag.Lyrics)
+                    || lrcNames.Contains(Path.GetFileNameWithoutExtension(file));
 
                 string title;
                 string artist;
@@ -372,7 +380,7 @@ public class MusicLibrary
                 }
 
                 result.Add(new Track(file, coverPath, title, artist, album,
-                    tagFile.Properties.Duration, lyrics)
+                    tagFile.Properties.Duration, hasLyrics)
                 { Folder = folder });
             }
             catch (Exception ex)

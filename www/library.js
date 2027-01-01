@@ -124,7 +124,12 @@ async function onLibraryChanged() {
 
     await loadFolders();
     await refreshView('library');
+    
+    lyricsPath = null;
     await showFirstTrackIfIdle();
+
+    const currentPath = await bridge.GetCurrentTrackPath();
+    if (currentPath) await showLyrics(currentPath);
 
     const playlistsTab = document.getElementById('playlists');
     if (playlistsTab && !playlistsTab.classList.contains('u-hidden')) {

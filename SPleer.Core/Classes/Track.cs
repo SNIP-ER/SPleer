@@ -10,7 +10,7 @@
     public string Title { get; }
     public string Artist { get; }
     public string Album { get; }
-    public string? Lyrics { get; }
+    public bool HasLyrics { get; }
     public TimeSpan Duration { get; }
     // Копия файла, который уже есть в библиотеке
     public bool IsDuplicate { get; set; }
@@ -24,10 +24,13 @@
     /// Создаёт экземпляр класса <see cref="Track"/>.
     /// </summary>
     /// <param name="filePath">Путь файла.</param>
+    /// <param name="coverPath">Путь обложки.</param>
     /// <param name="title">Название песни.</param>
     /// <param name="artist">Автор(ы) песни.</param>
+    /// <param name="album">Альбом трека.</param>
     /// <param name="duration">Продолжительность песни.</param>
-    public Track(string filePath, string? coverPath, string title, string artist, string album, TimeSpan duration, string? lyrics)
+    /// <param name="hasLyrics">Есть ли у трека текст.</param>
+    public Track(string filePath, string? coverPath, string title, string artist, string album, TimeSpan duration, bool hasLyrics)
     {
         Id = _nextId++;
         FilePath = filePath;
@@ -36,6 +39,6 @@
         Artist = artist;
         Album = album;
         Duration = duration;
-        Lyrics = lyrics;
+        HasLyrics = hasLyrics;
     }
 }
