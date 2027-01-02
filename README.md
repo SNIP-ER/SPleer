@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/.NET-8.0%2C%2010.0-512BD4" alt=".NET">
   <img src="https://img.shields.io/badge/language-C%23%2C%20JS%2C%20HTML%2C%20CSS-239120" alt="language">
-  <img src="https://img.shields.io/badge/OS-windows%2010/11-0078D4" alt="OS">
+  <img src="https://img.shields.io/badge/OS-windows%2010/11%2C%20archlinux-0078D4" alt="OS">
   <img src="https://img.shields.io/github/v/release/SNIP-ER/SPleer" alt="GitHub release">
 </p>
 
